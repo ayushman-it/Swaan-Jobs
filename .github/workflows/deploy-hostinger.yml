@@ -154,22 +154,35 @@ jobs:
             echo "::notice::Skipping FTP deploy — add HOSTINGER_FTP_HOST, HOSTINGER_FTP_USER, HOSTINGER_FTP_PASSWORD (and optional HOSTINGER_FTP_DIR) in GitHub repo Settings > Secrets and variables > Actions."
           fi
 
-      - name: Deploy build to Hostinger (FTPS)
+      - name: Deploy build to Hostinger (lftp)
         if: steps.check-ftp.outputs.ready == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.HOSTINGER_FTP_HOST }}
-          username: ${{ secrets.HOSTINGER_FTP_USER }}
-          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
-          protocol: ftps
-          local-dir: dist/swaan-web/
-          server-dir: ${{ secrets.HOSTINGER_FTP_DIR || './' }}
-          dangerous-clean-slate: false
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/swaan-private/**
-            **/*.sqlite*
-            **/mail.json
-            **/firebase-sender.json
-            **/firebase-web.json
+        env:
+          FTP_HOST: ${{ secrets.HOSTINGER_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTINGER_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.HOSTINGER_FTP_DIR || './' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp --env-password -u "$FTP_USER" -e "
+            set cmd:fail-exit yes;
+            set ftp:passive-mode yes;
+            set ftp:ssl-allow yes;
+            set ftp:ssl-force no;
+            set ssl:verify-certificate no;
+            set net:timeout 20;
+            set net:max-retries 4;
+            set net:reconnect-interval-base 3;
+            pwd;
+            mkdir -p -f '${FTP_DIR}';
+            cd '${FTP_DIR}';
+            pwd;
+            mirror --reverse --overwrite --verbose=1 --no-perms --parallel=2 \
+              --exclude-glob '.git*' \
+              --exclude-glob 'swaan-private/**' \
+              --exclude-glob '*.sqlite*' \
+              --exclude-glob 'mail.json' \
+              --exclude-glob 'firebase-sender.json' \
+              --exclude-glob 'firebase-web.json' \
+              dist/swaan-web/ ./;
+            bye
+          " "$FTP_HOST"
