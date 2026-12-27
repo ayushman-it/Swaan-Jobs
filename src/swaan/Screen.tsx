@@ -229,7 +229,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
   const sidebar = wide&&!auth&&!directory;
   const hasTabs=!sidebar&&!auth&&!directory&&base!=='chat';
   const intro = base==='home';
-  const google=hosted?-1:spec.actions.findIndex(([label])=>label==='Continue with Google');
+  const google=-1;
   const action=(i:number)=>{
     const [label,target]=spec.actions[i];
     return <Button key={label} primary={i===0} label={busy&&i===0?(base==='sign-up'?'Creating account…':'Signing in…'):label} onPress={()=>act(label,target,i)}/>;
@@ -295,7 +295,8 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
               </Pressable>}
             </View>)}
             {spec.actions.map(([,target],i)=>{
-              if(hosted && (base==='sign-in'&&i>1 || spec.actions[i][0]==='Continue with Google'))return null;
+              if(spec.actions[i][0]==='Continue with Google')return null;
+              if(hosted && base==='sign-in'&&i>1)return null;
               if (i===google || (intro && ['search','vacancy'].includes(target))) return null;
               if(base==='listings'&&target==='manage-vacancy')return vacancy==='Open'?
                 <Button key={target} label={listingTitle} primary onPress={()=>go(target)}/>:null;

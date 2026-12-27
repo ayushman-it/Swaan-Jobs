@@ -87,7 +87,7 @@ if ($method === 'POST') {
         $id=bin2hex(random_bytes(16));
         $hash=password_hash($pass,PASSWORD_DEFAULT);
         $db->exec('BEGIN IMMEDIATE');
-        if(otpEnabled())verifyCode($db,$email,'signup',$code);
+        if(!$local||otpEnabled())verifyCode($db,$email,'signup',$code);
         $add=$db->prepare('INSERT OR IGNORE INTO accounts(id,email,password_hash) VALUES(?,?,?)');
         $add->execute([$id,$email,$hash]);
         if (!$add->rowCount()) { $db->exec('ROLLBACK'); respond(409,['error'=>'Email already registered']); }
