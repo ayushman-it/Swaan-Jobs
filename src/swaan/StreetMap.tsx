@@ -99,7 +99,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
     <Text style={{fontSize:22}}>{text}</Text></Pressable>;
   return <View style={{flex:onMove?undefined:1,height:onMove?255:undefined,overflow:'hidden',backgroundColor:'#e8ede8'}}
     onLayout={e=>measure(e.nativeEvent.layout)}>
-    <View {...drag.panHandlers} accessibilityLabel="Drag street map" style={{position:'absolute',inset:0,touchAction:'none'}}>
+    <View {...drag.panHandlers} accessibilityLabel="Drag street map" style={[{position:'absolute',inset:0},Platform.OS==='web'?({touchAction:'none'} as object):undefined]}>
       <View pointerEvents="none" style={{flex:1}}>{tiles}</View>
     </View>
     {jobs.map((p,i)=>{

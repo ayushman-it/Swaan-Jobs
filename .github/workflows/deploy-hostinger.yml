@@ -51,7 +51,11 @@ jobs:
         run: node --test scripts/auth.test.cjs scripts/preview-api.test.cjs scripts/pwa.test.cjs scripts/swaan.test.cjs
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: |
+          if [ ! -f expo-env.d.ts ]; then
+            printf '/// <reference types="expo/types" />\n' > expo-env.d.ts
+          fi
+          npx tsc --noEmit
 
       - name: Export Expo Web build
         env:
