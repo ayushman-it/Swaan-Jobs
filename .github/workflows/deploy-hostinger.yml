@@ -1,0 +1,171 @@
+name: Test & Deploy to Hostinger
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hostinger-deploy
+  cancel-in-progress: false
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, curl, openssl
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint PHP API files
+        run: |
+          for file in hosting/api/*.php; do
+            php -l "$file"
+          done
+
+      - name: Run PHP backend tests
+        run: |
+          php scripts/radar-test.php
+          php scripts/push-test.php
+
+      - name: Run Node & UI tests
+        run: node --test scripts/auth.test.cjs scripts/preview-api.test.cjs scripts/pwa.test.cjs scripts/swaan.test.cjs
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Export Expo Web build
+        env:
+          EXPO_PUBLIC_SWAAN_PREVIEW: '1'
+          EXPO_OFFLINE: '1'
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          target="dist/swaan-web"
+          rm -rf "$target"
+          npx expo export --platform web --max-workers 2 --output-dir "$target"
+          cp -r hosting/api "$target/api"
+          cp hosting/.htaccess "$target/.htaccess"
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const target = "dist/swaan-web";
+            const htmlPath = path.join(target, "index.html");
+            const manifest = JSON.parse(fs.readFileSync(path.join(target, "pwa/manifest.json"), "utf8"));
+            const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+            const desc = esc(manifest.description || "Swaan Jobs");
+            const shareTitle = "Swaan Jobs | Find local jobs and hire talent";
+            const html = fs.readFileSync(htmlPath, "utf8");
+            const m = html.match(/entry-([a-f0-9]+)\.js/);
+            if (!m) throw new Error("Web release identifier missing");
+            const meta = [
+              `<style>
+                [id="chat-list-item"], [id="chat-list-item"] * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+                #swaan-tabs { box-shadow: 0 3px 18px rgba(21,21,21,.12); }
+                @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+                  #swaan-tabs { background-color: rgba(255,255,255,.79) !important; -webkit-backdrop-filter: saturate(155%) blur(20px); backdrop-filter: saturate(155%) blur(20px); }
+                }
+                @media (prefers-reduced-transparency: reduce) {
+                  #swaan-tabs { background-color: white !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+                }
+                html, body, #root { background: #fff; overscroll-behavior-y: none; }
+                #swaan-screen, #swaan-chat, #swaan-tab-screen { padding-top: env(safe-area-inset-top, 0px) !important; padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
+                #swaan-tab-screen { padding-bottom: 0 !important; }
+                #swaan-floating { padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px)) !important; }
+                @supports (-webkit-touch-callout: none) {
+                  #swaan-screen, #swaan-chat, #swaan-tab-screen { padding-top: env(safe-area-inset-top, 0px) !important; }
+                  #swaan-chat { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important; }
+                }
+                html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+                body, button, input, textarea, a, [role="button"], [role="tab"], [role="checkbox"] { touch-action: manipulation; }
+                @media (pointer: coarse) { input:not([type=range]), textarea, select { font-size: max(16px, 1rem) !important; } }
+              </style>`,
+              `<link rel="manifest" href="/pwa/manifest.json" />`,
+              `<link rel="apple-touch-icon" sizes="180x180" href="/pwa/swaan-180.png" />`,
+              `<link rel="icon" type="image/png" sizes="64x64" href="/pwa/swaan-64.png" />`,
+              `<meta name="application-name" content="Swaan Jobs" />`,
+              `<meta name="description" content="${desc}" />`,
+              `<meta name="theme-color" content="#ffffff" />`,
+              `<meta name="mobile-web-app-capable" content="yes" />`,
+              `<meta name="apple-mobile-web-app-capable" content="yes" />`,
+              `<meta name="apple-mobile-web-app-title" content="Swaan Jobs" />`,
+              `<meta name="apple-mobile-web-app-status-bar-style" content="default" />`,
+              `<script src="/pwa/install.js?release=${m[1]}"></script>`,
+              `<script type="module" src="/pwa/push.js"></script>`,
+              `<meta property="og:site_name" content="Swaan Jobs" />`,
+              `<meta property="og:title" content="${shareTitle}" />`,
+              `<meta property="og:description" content="${desc}" />`,
+              `<meta property="og:type" content="website" />`,
+              `<meta property="og:image" content="https://swaanjobs.cuboidsoft.in/swaan-share.png" />`,
+              `<meta property="og:image:type" content="image/png" />`,
+              `<meta property="og:image:alt" content="Swaan Jobs logo" />`,
+              `<meta property="og:image:width" content="1200" />`,
+              `<meta property="og:image:height" content="630" />`,
+              `<meta name="twitter:title" content="${shareTitle}" />`,
+              `<meta name="twitter:description" content="${desc}" />`,
+              `<meta name="twitter:image:alt" content="Swaan Jobs logo" />`,
+              `<meta name="twitter:card" content="summary_large_image" />`,
+              `<meta name="twitter:image" content="https://swaanjobs.cuboidsoft.in/swaan-share.png" />`,
+            ].join("\n");
+            if (!fs.existsSync(path.join(target, "swaan-share.png")) || !html.includes("</head>")) {
+              throw new Error("Share assets unavailable");
+            }
+            const next = html
+              .replace("shrink-to-fit=no", "shrink-to-fit=no, viewport-fit=cover")
+              .replace("<link rel=\"icon\" href=\"/favicon.ico\"/>", "")
+              .replace("</head>", meta + "</head>");
+            fs.writeFileSync(htmlPath, next, "utf8");
+          '
+
+      - name: Check if Hostinger FTP secrets are configured
+        id: check-ftp
+        env:
+          FTP_HOST: ${{ secrets.HOSTINGER_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTINGER_FTP_USER }}
+          FTP_PASS: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+        run: |
+          if [ -n "$FTP_HOST" ] && [ -n "$FTP_USER" ] && [ -n "$FTP_PASS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping FTP deploy — add HOSTINGER_FTP_HOST, HOSTINGER_FTP_USER, HOSTINGER_FTP_PASSWORD (and optional HOSTINGER_FTP_DIR) in GitHub repo Settings > Secrets and variables > Actions."
+          fi
+
+      - name: Deploy build to Hostinger (FTPS)
+        if: steps.check-ftp.outputs.ready == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.HOSTINGER_FTP_HOST }}
+          username: ${{ secrets.HOSTINGER_FTP_USER }}
+          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          protocol: ftps
+          local-dir: dist/swaan-web/
+          server-dir: ${{ secrets.HOSTINGER_FTP_DIR || './' }}
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/swaan-private/**
+            **/*.sqlite*
+            **/mail.json
+            **/firebase-sender.json
+            **/firebase-web.json

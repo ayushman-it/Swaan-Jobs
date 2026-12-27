@@ -3,6 +3,7 @@ declare(strict_types=1);
 if(!defined('SWAAN_API')){http_response_code(404);exit;}
 function careerSchema(PDO $db):void{
     $db->exec("CREATE TABLE IF NOT EXISTS career_settings(profile INTEGER PRIMARY KEY,active INTEGER DEFAULT 1,archived INTEGER DEFAULT 0,radar INTEGER DEFAULT 1,extra TEXT DEFAULT '{}');
+    CREATE TABLE IF NOT EXISTS custom_categories(owner TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(owner,name));
     CREATE TABLE IF NOT EXISTS career_account(owner TEXT PRIMARY KEY,preferred INTEGER,public_email TEXT DEFAULT '',business_email TEXT DEFAULT '',details TEXT DEFAULT '{}');
     CREATE TABLE IF NOT EXISTS match_profile(event INTEGER PRIMARY KEY,profile INTEGER);
     CREATE TABLE IF NOT EXISTS submissions(job INTEGER,applicant TEXT,profile INTEGER,title TEXT,detail TEXT,city TEXT,skills TEXT,experience TEXT,schedule TEXT,availability TEXT,projects TEXT,extra TEXT,mime TEXT,resume BLOB,PRIMARY KEY(job,applicant));
@@ -16,7 +17,11 @@ function submissionSelect():string{
     return "SELECT c.job,c.applicant,p.id,p.title,p.detail,p.city,i.skills,i.experience,i.schedule,t.availability,t.projects,x.extra,m.mime,m.content FROM candidates c JOIN entries p ON c.profile=p.id LEFT JOIN job_info i ON i.job=p.id LEFT JOIN portfolio t ON t.profile=p.id LEFT JOIN career_settings x ON x.profile=p.id LEFT JOIN media m ON m.entry=p.id AND m.kind='resume'";
 }
 function blockedPair(string $a,string $b):bool{
-    return (bool)queryWork("SELECT 1 FROM chat_state WHERE folder='Spam' AND ((owner=? AND peer=?) OR (owner=? AND peer=?))",$a,$b,$b,$a)->fetchColumn();
+    if((bool)queryWork("SELECT 1 FROM chat_state WHERE folder='Spam' AND ((owner=? AND peer=?) OR (owner=? AND peer=?))",$a,$b,$b,$a)->fetchColumn())return true;
+    if((bool)queryWork("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_blocks'")->fetchColumn()){
+        return (bool)queryWork("SELECT 1 FROM user_blocks WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)",$a,$b,$b,$a)->fetchColumn();
+    }
+    return false;
 }
 function profileExtra(string $raw):string{
     $extra=json_decode($raw,true,5);
@@ -26,7 +31,27 @@ function profileExtra(string $raw):string{
     if(!empty($extra['maxPay'])&&($extra['minPay']??0)>$extra['maxPay'])respond(422,['error'=>'Maximum salary must be at least the minimum']);
     return json_encode((object)$extra,JSON_THROW_ON_ERROR);
 }
+function saveCustomCategory(string $uid,string $raw):void{
+    $name=preg_replace('/\s+/',' ',trim($raw))??'';
+    $builtIn=['driver','delivery','software','electrician','teacher','cook','other'];
+    if($name===''||strlen($name)>40||in_array(strtolower($name),$builtIn,true)||!preg_match('//u',$name))return;
+    if((int)queryWork('SELECT COUNT(*) FROM custom_categories WHERE owner=?',$uid)->fetchColumn()>=20)return;
+    queryWork('INSERT OR IGNORE INTO custom_categories(owner,name) VALUES(?,?)',$uid,$name);
+}
 function careerAction(string $op,int $id,string $uid):void{
+    if($op==='add-category'){
+        $name=preg_replace('/\s+/',' ',field('name',40))??'';
+        $builtIn=['driver','delivery','software','electrician','teacher','cook','other'];
+        if(in_array(strtolower($name),$builtIn,true))return;
+        if((int)queryWork('SELECT COUNT(*) FROM custom_categories WHERE owner=?',$uid)->fetchColumn()>=20)respond(409,['error'=>'Maximum 20 custom categories allowed']);
+        queryWork('INSERT OR IGNORE INTO custom_categories(owner,name) VALUES(?,?)',$uid,$name);
+        return;
+    }
+    if($op==='remove-category'){
+        $name=trim(field('name',40));
+        queryWork('DELETE FROM custom_categories WHERE owner=? AND name=?',$uid,$name);
+        return;
+    }
     if($op==='contact-settings'){
         $mail=trim(fieldOrEmptyContact('publicEmail',254));
         $business=trim(fieldOrEmptyContact('businessEmail',254));

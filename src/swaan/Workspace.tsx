@@ -1,4 +1,5 @@
 import {usePush} from './Push';
+import {RADAR_RADII,useLiveRadar} from './useLiveRadar';
 import {PlanTeaser} from './Plans';
 import {ProfileLocation} from './ProfileLocation';
 import {Discovery,ProfileQuickActions,type DirectoryGroups} from './Discovery';
@@ -18,7 +19,7 @@ import {router} from 'expo-router';
 import {JobDetail} from './JobDetail';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useFocusEffect} from 'expo-router';
-import {Setting,FileChoice,MoreFields,complete,readDetails,generate} from './ProfileTools';
+import {CertificateList,CertificatesEditor,parseCertificates,Setting,FileChoice,MoreFields,complete,readDetails,generate} from './ProfileTools';
 import {Linking,AppState,Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {api,initial,useSession} from './session';
 import {ShareApp,PremiumDetails,Button,s,type Go} from './ui';
@@ -27,7 +28,7 @@ type Entry={extra?:string;active?:number;archived?:number;radar?:number;boostUnt
 type Person={publicEmail?:string;businessEmail?:string;followerCount?:number;followingCount?:number;saved?:number;avatar?:string;id:string;name:string;following:number;follower:number};
 type PlanState={tier:'free'|'plus'|'pro';period?:string;hours:number;limits:Record<string,number>;used:Record<string,number>;reset:number;ends?:number;cancelled?:boolean;contacts?:string[];
   activity?:{actor:string;entry:number;kind:string;stamp:number}[];stats?:{visitors:number;followers:number;applications:number};performance?:{title:string;saves:number;applications:number}[]};
-type Board={mutual?:boolean;account?:{preferred?:number;public_email:string;business_email:string;details:string};premium?:PlanState;offers?:{entry:number;buyer:string;owner:string;title:string;amount:number;status:string}[];contacts?:RecruiterContact[];outreach?:boolean;lifetime?:boolean;appliedJobs?:AppliedJob[];applicationHistory?:ApplicationEvent[];available?:number;talent?:Talent[];folders?:Record<string,string>;unread?:{actor:string}[];archived?:{id:number;title:string}[];canMessage:boolean;companies:Record<string,Company>;events:{id:number;actor:string;action:string;job:number;seen:number;created:string}[];courses:number;me:string;people:Person[];entries:Entry[];
+type Board={customCategories?:string[];mutual?:boolean;account?:{preferred?:number;public_email:string;business_email:string;details:string};premium?:PlanState;offers?:{entry:number;buyer:string;owner:string;title:string;amount:number;status:string}[];contacts?:RecruiterContact[];outreach?:boolean;lifetime?:boolean;appliedJobs?:AppliedJob[];applicationHistory?:ApplicationEvent[];available?:number;talent?:Talent[];folders?:Record<string,string>;unread?:{actor:string}[];archived?:{id:number;title:string}[];canMessage:boolean;companies:Record<string,Company>;events:{id:number;actor:string;action:string;job:number;seen:number;created:string;profileId?:number;route?:string}[];courses:number;me:string;people:Person[];entries:Entry[];
   messages:{vacancy?:string;intro?:number;id:number;sender:string;recipient:string;body:string;sent:string}[];
   applications:{hasPhone?:number;applicantPhone?:string;job:number;applicant:string;status?:string;callPlan?:string;skills?:string;experience?:string;title:string;detail:string;city?:string;schedule?:string;availability?:string;projects?:string}[]};
 const web=Platform.OS==='web';
@@ -81,6 +82,9 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   const [amount,price]=useState('');
   const [confirmCancel,askCancel]=useState(false);
   const push=usePush(base==="alerts"&&member?accountId:"");
+  const liveRadar=useLiveRadar(base==='radar'&&member,member,accountId,count=>{
+    notify({message:count===1?'New live match nearby! Check notifications.':count+' new live matches nearby!'});
+  });
   const plan=data?.premium;
   const viewed=useRef('');
   useEffect(()=>{
@@ -317,15 +321,45 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     }}/>;
   if(base==='radar'){
     const located=shown.filter(e=>e.lat!=null&&e.lon!=null);
-    const first=located[0];
-    return <StreetMap key={demo.city} city={demo.city} initial={first?{lat:first.lat!,lon:first.lon!}:undefined}
-      jobs={located.map(e=>({...e,company:employer(e)}))} open={open}/>;
+    const liveIds=new Set(liveRadar.jobs.map(j=>j.id));
+    const merged=[
+      ...liveRadar.jobs,
+      ...located.filter(e=>!liveIds.has(e.id)).map(e=>({...e,company:employer(e)})),
+    ];
+    const first=merged[0];
+    const hasVacancy=entries.some(e=>e.kind==='job'&&e.owner===me);
+    const bar=member?<View style={{backgroundColor:'white',borderWidth:1,borderColor:'#E4E6DF',padding:8,gap:6}}>
+      <View style={[s.row,{flexWrap:'wrap',gap:6}]}>
+        <Pressable accessibilityRole="switch" aria-checked={liveRadar.settings.sharing} disabled={liveRadar.busy}
+          onPress={()=>void liveRadar.setSharing(!liveRadar.settings.sharing)}
+          style={{paddingHorizontal:9,paddingVertical:5,backgroundColor:liveRadar.settings.sharing?'#D5F542':'#F5F6F1',borderWidth:1,borderColor:'#151515'}}>
+          <Text style={{fontSize:11,fontWeight:'700',color:'#151515'}}>{liveRadar.settings.sharing?'Live Radar · ON':'Live Radar · OFF'}</Text>
+        </Pressable>
+        {hasVacancy&&<Pressable accessibilityRole="switch" aria-checked={liveRadar.settings.hiringLive} disabled={liveRadar.busy}
+          onPress={()=>void liveRadar.setHiringLive(!liveRadar.settings.hiringLive)}
+          style={{paddingHorizontal:9,paddingVertical:5,backgroundColor:liveRadar.settings.hiringLive?'#151515':'white',borderWidth:1,borderColor:'#151515'}}>
+          <Text style={{fontSize:11,fontWeight:'700',color:liveRadar.settings.hiringLive?'#D5F542':'#151515'}}>{liveRadar.settings.hiringLive?'Hiring live':'Hire nearby'}</Text>
+        </Pressable>}
+        {liveRadar.settings.sharing&&RADAR_RADII.map(km=><Pressable key={km} accessibilityRole="button" accessibilityState={{selected:liveRadar.settings.radiusKm===km}}
+          onPress={()=>void liveRadar.setRadius(km)}
+          style={{paddingHorizontal:7,paddingVertical:4,borderWidth:1,borderColor:liveRadar.settings.radiusKm===km?'#151515':'#ddd',backgroundColor:liveRadar.settings.radiusKm===km?'#D5F542':'white'}}>
+          <Text style={{fontSize:10,fontWeight:'600',color:'#151515'}}>{km} km</Text>
+        </Pressable>)}
+      </View>
+      {!!liveRadar.message&&<Text accessibilityRole="alert" style={{fontSize:11,color:'#555'}}>{liveRadar.message}</Text>}
+      {liveRadar.settings.sharing&&liveRadar.status==='active'&&!liveRadar.message&&<Text style={{fontSize:11,color:'#555'}}>{liveRadar.jobs.length} nearby jobs{liveRadar.settings.hiringLive?' · '+liveRadar.candidates.length+' candidates':''} · Approximate locations</Text>}
+    </View>:undefined;
+    return <StreetMap key={demo.city} city={demo.city} initial={first&&first.lat!=null&&first.lon!=null?{lat:first.lat,lon:first.lon}:undefined}
+      jobs={merged} candidates={liveRadar.candidates} radarKm={liveRadar.settings.radiusKm}
+      onRadarKmChange={member?km=>void liveRadar.setRadius(km):undefined}
+      open={open} openCandidate={(owner,profileId)=>visit(owner+':'+profileId)} topBar={bar}/>;
   }
   if(base==='alerts')return <Notifications events={events} status={<>{status}{push}</>} go={go}
     name={id=>companies[id]?.name||name(id)} jobTitle={id=>entries.find(j=>j.id===id)?.title}
     read={()=>save('read','Notifications read')} open={e=>{
       if(!e.seen)void request('read',e.id,{}).catch(()=>notify({message:'Could not mark as read'}));
       if(e.action==='job-match')open(e.job);
+      else if(e.action==='candidate-match')visit(e.actor+(e.profileId?':'+e.profileId:''));
       else if(e.action==='message')select(e.actor);
       else if(e.action==='follow')visit(e.actor);
       else if(e.action==='applied')go('listings');
@@ -493,10 +527,10 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
           <Button primary label="Save emails" onPress={async()=>{if(await save('contact-settings','Emails updated',0,{...contacts,details:data.account?.details||'{}'}))setContacts(undefined)}}/>
         </>}
       </View>
-      <ProfileQuickActions create={()=>limited?showGate('Add another job profile'):go('create-job-profile')} post={()=>router.push({pathname:'/',params:{screen:'listings',listing:'new'}})} skills={()=>go('my-skill-listings')} companies={()=>go('business')}/>
+      <ProfileQuickActions createLabel={profiles.length?(limited?'Add profile · Premium':'Add job profile'):'Create job profile'} create={()=>limited?showGate('Add another job profile'):go('create-job-profile')} post={()=>router.push({pathname:'/',params:{screen:'listings',listing:'new'}})} skills={()=>go('my-skill-listings')} companies={()=>go('business')}/>
 
       {([
-        ['My work', [['Résumés',()=>go('resume-manager')],['Courses',()=>go('courses')],['Products',()=>go('products')]]],
+        ['My work', [['Job profiles'+(profiles.length?' · '+profiles.length:''),()=>go('my-job-profiles')],['Résumés',()=>go('resume-manager')],['Courses',()=>go('courses')],['Products',()=>go('products')]]],
         ['Hiring', [['My job posts & applicants',()=>go('listings')],...(company?[[company.name+' · Public profile',()=>router.push({pathname:'/',params:{screen:'company-public',listing:me}})] as const]:[])]],
         ['Network', [...tabs.map(([label,key,to,list])=>[key==='everyone'?'All members':label+' · '+list.length,()=>go(to)] as const),
           ['Companies',()=>router.push({pathname:'/',params:{screen:'connections',listing:'companies'}})],
@@ -504,10 +538,17 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       ] as const).map(([heading,rows])=><View key={heading} style={{gap:8}}>
         <Text style={s.section}>{heading}</Text>
         <View style={{backgroundColor:'white',paddingHorizontal:14}}>
-          {rows.map(([label,press],i)=><Pressable key={label} accessibilityRole="button" onPress={press}
+          {rows.map(([label,press],i)=><View key={label}
             style={[s.row,{minHeight:48,paddingVertical:10,borderTopWidth:i?1:0,borderColor:'#E4E6DF'}]}>
-            <Text style={{flex:1,fontSize:15,fontWeight:'500'}}>{label}</Text><Text style={s.muted}>›</Text>
-          </Pressable>)}
+            <Pressable accessibilityRole="button" onPress={press} style={{flex:1,gap:2}}>
+              <Text style={{fontSize:15,fontWeight:'500'}}>{label}</Text>
+              {heading==='My work'&&i===0&&<Text style={{fontSize:12,color:'#555'}}>{data.canMessage?'Multiple job profiles unlocked with Premium':'1 free profile · Upgrade to Premium for multiple job profiles'}</Text>}
+            </Pressable>
+            {heading==='My work'&&i===0&&!data.canMessage&&<Pressable accessibilityRole="button" onPress={()=>showGate('Multiple job profiles')} hitSlop={6} style={{backgroundColor:'#D5F542',paddingHorizontal:8,paddingVertical:4}}>
+              <Text style={{fontSize:11,fontWeight:'700',color:'#151515'}}>Premium</Text>
+            </Pressable>}
+            <Pressable accessibilityRole="button" onPress={press} hitSlop={6}><Text style={s.muted}>›</Text></Pressable>
+          </View>)}
         </View>
       </View>)}
       <Text style={s.section}>Account</Text>{link('Notifications','alerts')}<ShareApp/><Button label="Sign out" onPress={()=>update(initial)}/>
@@ -556,6 +597,13 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     if(!e)return <ScrollView contentContainerStyle={wrap}>
       {status}<Text style={s.title}>Job profiles</Text>
       <Button primary label={limited?'Add another profile · Premium':'Create job profile'} onPress={create}/>
+      <View style={[s.card,{backgroundColor:data.canMessage?'#F5F6F1':'#151515',gap:6}]}>
+        <Text style={{fontSize:13,fontWeight:'700',color:data.canMessage?'#151515':'#D5F542'}}>{data.canMessage?'Multiple job profiles unlocked':'Create multiple job profiles with Premium'}</Text>
+        <Text style={{fontSize:13,lineHeight:18,color:data.canMessage?'#555':'#E4E6DF'}}>{data.canMessage?'Your Premium plan lets you manage multiple independent job profiles.':'Create 1 job profile for free. Upgrade to Swaan Plus or Pro to create multiple job profiles for different roles.'}</Text>
+        {!data.canMessage&&<Pressable accessibilityRole="button" onPress={()=>showGate('Multiple job profiles')} style={{alignSelf:'flex-start',backgroundColor:'#D5F542',paddingHorizontal:10,paddingVertical:6}}>
+          <Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>View plans →</Text>
+        </Pressable>}
+      </View>
       {!profiles.length&&<Text style={s.muted}>Create your first job profile for free.</Text>}
       {profiles.map(p=><Pressable key={p.id} style={s.card} accessibilityRole="button" onPress={()=>router.push({pathname:'/',params:{screen:'my-job-profiles',listing:String(p.id)}})}>
         <View style={s.row}><Text style={[s.section,{flex:1}]}>{p.title}</Text><Text>→</Text></View>
@@ -569,7 +617,8 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       <Text style={s.muted}>{e.city} · {state(e)} · {complete(e)}% complete</Text>
       <Button primary label="Edit profile" onPress={()=>startEdit(e)}/>
       {!!e.visible&&<Button label="View public profile" onPress={()=>visit(me+':'+e.id)}/>}</View>
-      {Object.entries({About:e.detail,Specialisation:[x.category,x.level].filter(Boolean).join(' · '),Availability:x.availability||e.availability,Experience:e.experience,Skills:e.skills,Projects:e.projects,Certificates:e.certificates,Achievements:e.achievements}).map(([label,v])=>v?<View key={label} style={s.card}><Text style={s.section}>{label}</Text><Text style={{lineHeight:22}}>{v}</Text></View>:null)}
+      {Object.entries({About:e.detail,Specialisation:[x.category,x.level,x.level==='Experienced'&&[x['Total years']?x['Total years']+' yrs':'',x['Additional months']?x['Additional months']+' mos':''].filter(Boolean).join(' ')].filter(Boolean).join(' · '),Availability:x.availability||e.availability,Experience:[x.lastRole&&x.lastCompany?x.lastRole+' at '+x.lastCompany:x.lastRole||x.lastCompany,x['Notice period']?'Notice: '+x['Notice period']:'',e.experience].filter(Boolean).join('\n'),Skills:e.skills,Projects:e.projects,Achievements:e.achievements}).map(([label,v])=>v?<View key={label} style={s.card}><Text style={s.section}>{label}</Text><Text style={{lineHeight:22}}>{v}</Text></View>:null)}
+      {!!parseCertificates(e.extra,e.certificates).length&&<View style={s.card}><Text style={s.section}>Licenses & certifications</Text><CertificateList extraRaw={e.extra} legacyText={e.certificates}/></View>}
       <View style={s.card}><Text style={s.section}>Résumé</Text>{files(e)}</View>
       {!e.archived&&<View style={[s.card,{gap:0}]}><Text style={[s.section,{paddingBottom:12}]}>Profile settings</Text>
         <Setting icon="active" title="Active profile" checked={e.active!==0} disabled={busy} hint={e.active===0?'Inactive profiles are hidden.':'Use this profile for applications.'} action={()=>save('profile-active','Activity updated',e.id,{value:e.active===0?'1':'0'})}/>
@@ -605,7 +654,10 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         <TextInput {...form.bind(k)} accessibilityLabel={k} multiline={k==='detail'} style={[s.input,form.border(k),k==='detail'&&{minHeight:110,padding:12}]}
           value={editing[k]} onChangeText={v=>edit({...editing,[k]:v,...(k==='city'&&cities.includes(v)?centerOf(v):{})})}/>
         <FieldError message={form.message(k)}/></View>)}
-      {personal&&<MoreFields raw={editing.extra} step={step} change={extra=>edit({...editing,extra})}/>}
+      {personal&&<MoreFields raw={editing.extra} step={step} customCategories={data?.customCategories||[]}
+        onAddCategory={member?cat=>{void request('add-category',0,{name:cat}).then(()=>refresh()).catch(()=>{});}:undefined}
+        onRemoveCategory={member?cat=>{void request('remove-category',0,{name:cat}).then(()=>refresh()).catch(()=>{});}:undefined}
+        change={extra=>edit({...editing,extra})}/>}
       {personal&&step===0&&!data.canMessage&&<Button label="Add phone · Premium" onPress={()=>showGate('Add contact phone')}/>}
       {personal&&step===0&&data.canMessage&&<><Text>Contact phone · optional</Text>
         <Text style={s.muted}>Shared only with employers you apply to using this profile.</Text>
@@ -637,8 +689,8 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       {personal&&member&&step===2&&<>
         <Text style={s.section}>Public status</Text>
         <TextInput style={s.input} placeholder="Open for work" maxLength={40} value={editing.headline||''} onChangeText={headline=>edit({...editing,headline})}/>
-        <Text style={s.section}>Certificates</Text>
-        <TextInput style={[s.input,{minHeight:76}]} multiline accessibilityLabel="Certificates" placeholder="Title | Issuer | Year (one per line)" value={editing.certificates||''} onChangeText={certificates=>edit({...editing,certificates})}/>
+        <CertificatesEditor extraRaw={editing.extra} legacyText={editing.certificates}
+          onChange={(extra,certificates)=>edit({...editing,extra,certificates})}/>
         <Text style={s.section}>Achievements</Text><TextInput accessibilityLabel="Achievements" style={[s.input,{minHeight:80}]} multiline value={editing.achievements||''} onChangeText={achievements=>edit({...editing,achievements})}/>
         <Text style={s.section}>Résumé</Text>
         <Text style={s.muted}>{resumeFile?.name||(editing.resume?'Résumé on file':'Upload a PDF or DOCX up to 2 MB')}</Text>

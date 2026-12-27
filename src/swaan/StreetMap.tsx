@@ -1,16 +1,16 @@
 import {Slider} from '@expo/ui/community/slider';
 import {useSession} from './session';
-import {useRef,useState} from 'react';
+import {useRef,useState,type ReactNode} from 'react';
 import {Panel} from './Motion';
 import {Image,Linking,ScrollView,TextInput,PanResponder,Platform,Pressable,Text,View} from 'react-native';
 import {s,Button} from './ui';
-import {titleKey,compactPay,filterPins,pinWidth,pinHeight,positionLabel,type Box,type Pin} from './radarTools';
+import {RADAR_RADII,titleKey,compactPay,filterPins,pinWidth,pinHeight,positionLabel,type Box,type NearbyCandidate,type Pin} from './radarTools';
 export type Point={lat:number;lon:number};
 const places:Record<string,Point>={Hyderabad:{lat:17.385,lon:78.4867},Bilaspur:{lat:22.0797,lon:82.14},Bengaluru:{lat:12.9716,lon:77.5946}};
 export const centerOf=(city:string)=>places[city]||places.Hyderabad;
 const project=({lat,lon}:Point)=>({x:(lon+180)/360,y:(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2});
 const clamp=(v:number)=>Math.max(0.002,Math.min(.998,v));
-export function StreetMap({city,jobs:all=[],open,initial,onMove}:{city:string;jobs?:Pin[];open?:(id:number)=>void;initial?:Point;onMove?:(point:Point)=>void}){
+export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode}){
   const origin=project(initial||centerOf(city));
   const [center,set]=useState(origin);
   const [z,zoom]=useState(onMove?13:14);
@@ -51,6 +51,7 @@ export function StreetMap({city,jobs:all=[],open,initial,onMove}:{city:string;jo
   function choose(){
     if(stored.join('\n')!==custom.join('\n'))update({statuses:{...demo.statuses,'radar-titles':custom.join('\n')}});
     apply({title:choices.length?'':title.trim(),choices,km,anchor});
+    if(onRadarKmChange&&RADAR_RADII.includes(km as (typeof RADAR_RADII)[number]))onRadarKmChange(km);
     pick(0);showSheet(false);
     const points=matches.flatMap(p=>p.lat!=null&&p.lon!=null?[project({lat:p.lat,lon:p.lon})]:[]);
     if(!points.length)return;
@@ -125,6 +126,17 @@ export function StreetMap({city,jobs:all=[],open,initial,onMove}:{city:string;jo
         </Pressable>
       </View>;
     })}
+    {!onMove&&candidates.map(c=>{
+      const pt=project({lat:c.lat,lon:c.lon});
+      const x=pt.x*scale-left,y=pt.y*scale-top;
+      if(x<0||y<0||x>width||y>height)return null;
+      return <Pressable key={'cand-'+c.owner+'-'+c.profileId} accessibilityRole="button"
+        accessibilityLabel={c.name+' · '+c.title+' · '+c.distanceKm+' km'} onPress={()=>openCandidate?.(c.owner,c.profileId)}
+        style={{position:'absolute',left:x-8,top:y-8,paddingHorizontal:5,paddingVertical:2,backgroundColor:'#151515',borderWidth:1,borderColor:'#D5F542',zIndex:2}}>
+        <Text numberOfLines={1} style={{fontSize:10,fontWeight:'700',color:'#D5F542'}}>{c.title} · {c.distanceKm} km</Text>
+      </Pressable>;
+    })}
+    {!!topBar&&!onMove&&<View style={{position:'absolute',left:12,right:66,top:12,zIndex:3}}>{topBar}</View>}
     {!!onMove&&<Text pointerEvents="none" style={{position:'absolute',top:'50%',left:'50%',fontSize:30,marginTop:-20,marginLeft:-13,color:'#142cc3'}}>⊕</Text>}
     <View style={{position:'absolute',right:12,top:12,gap:6,zIndex:3}}>
       {control('+','Zoom in',()=>zoom(Math.min(18,z+1)))}{control('−','Zoom out',()=>zoom(Math.max(4,z-1)))}
@@ -162,6 +174,16 @@ export function StreetMap({city,jobs:all=[],open,initial,onMove}:{city:string;jo
                 <Slider minimumValue={0} maximumValue={50} step={1} value={km} onValueChange={radius}
                   minimumTrackTintColor="#111" maximumTrackTintColor="#ddd" thumbTintColor="#111" style={{width:'100%',height:40}}/>}
               <View style={[s.row,{justifyContent:'space-between'}]}>{['All','25 km','50 km'].map(t=><Text key={t} style={{fontSize:11,color:'#666'}}>{t}</Text>)}</View>
+              <View style={[s.row,{flexWrap:'wrap',paddingTop:8,gap:6}]}>
+                {RADAR_RADII.map(preset=>{
+                  const activePreset=(km||radarKm)===preset;
+                  return <Pressable key={preset} accessibilityRole="button" accessibilityState={{selected:activePreset}}
+                    onPress={()=>{radius(preset);onRadarKmChange?.(preset);}}
+                    style={{paddingHorizontal:10,paddingVertical:6,borderWidth:1,borderColor:activePreset?'#151515':'#ddd',backgroundColor:activePreset?'#D5F542':'white'}}>
+                    <Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>{preset} km</Text>
+                  </Pressable>;
+                })}
+              </View>
             </View>
             <View style={[s.row,{paddingTop:14,borderTopWidth:1,borderColor:'#E4E6DF'}]}>
               <Text style={{fontSize:14,fontWeight:'700',flex:1}}>Job titles</Text>

@@ -36,9 +36,11 @@ yarn-error.*
 !.env.example
 .env*.local
 
-# Firebase private credentials & local databases
+# Firebase & mail private credentials & local databases
 firebase-sender.json
 firebase-web.json
+mail.json
+google-auth.json
 *-firebase-adminsdk-*.json
 *.sqlite
 *.sqlite3

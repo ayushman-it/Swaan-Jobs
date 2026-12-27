@@ -35,6 +35,7 @@ session_name('SWAANPREVIEW');
 session_set_cookie_params(['httponly'=>true,'secure'=>!$local,'samesite'=>'Strict','path'=>'/api/']);
 if (!session_start()) respond(503, ['error'=>'Session unavailable']);
 
+require __DIR__.'/mail.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/google.php';
 resumeDevice();
@@ -62,12 +63,21 @@ if ($method === 'POST') {
         db()->exec('CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL)');
         $id=googleLogin($code);
     } else {
-    if(!in_array($op,['','request-code','reset'],true))respond(422,['error'=>'Invalid request']);
+    if(!in_array($op,['','request-code','reset','otp-login'],true))respond(422,['error'=>'Invalid request']);
     $email=is_string($input['email']??null)?strtolower(trim($input['email'])):'';
-    $pass=$input['password']??'';
-    if (!is_string($pass) || strlen($pass)>72 || str_contains($pass,"\0") || !filter_var($email,FILTER_VALIDATE_EMAIL))
-        respond(422,['error'=>'Check email and password (maximum 72 bytes)']);
+    if (!filter_var($email,FILTER_VALIDATE_EMAIL)) respond(422,['error'=>'Enter a valid email address']);
     if($op==='request-code')issueCode($email,(string)($input['purpose']??''));
+    if($op==='otp-login'){
+        if(!otpEnabled())respond(503,['error'=>'Email sign-in is not connected yet.']);
+        if(!preg_match('/^[0-9]{6}$/D',$code))respond(422,['error'=>'Enter the six-digit code.']);
+        $db=authTables();
+        $db->exec('BEGIN IMMEDIATE');
+        $id=verifyLoginCode($db,$email,$code);
+        $db->exec('COMMIT');
+    } else {
+    $pass=$input['password']??'';
+    if (!is_string($pass) || strlen($pass)>72 || str_contains($pass,"\0"))
+        respond(422,['error'=>'Check email and password (maximum 72 bytes)']);
     if($op==='reset')resetPassword($email,$pass,$code);
     $db=authTables();
     $db->exec('CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL)');
@@ -89,6 +99,7 @@ if ($method === 'POST') {
         $row=$login->fetch();
         if (!$row || !password_verify($pass,$row['password_hash'])) respond(401,['error'=>'Incorrect email or password']);
         $id=$row['id'];
+    }
     }
     }
     if (!session_regenerate_id(true)) respond(503,['error'=>'Session unavailable']);

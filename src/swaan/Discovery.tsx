@@ -82,8 +82,8 @@ function ActionIcon({kind,inverse}:{kind:keyof typeof actionPaths;inverse:boolea
   const uri='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="'+(inverse?'white':'#151515')+'" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" fill="none">'+actionPaths[kind]+'</svg>');
   return <Image source={{uri}} style={{width:24,height:24}}/>;
 }
-export function ProfileQuickActions({create,post,skills,companies}:{create:()=>void;post:()=>void;skills:()=>void;companies:()=>void}){
-  const actions=[['profile','Create job profile',create],['vacancy','Post vacancy',post],['skills','Sell your skills',skills],['company','My company',companies]] as const;
+export function ProfileQuickActions({create,post,skills,companies,createLabel='Create job profile'}:{create:()=>void;post:()=>void;skills:()=>void;companies:()=>void;createLabel?:string}){
+  const actions=[['profile',createLabel,create],['vacancy','Post vacancy',post],['skills','Sell your skills',skills],['company','My company',companies]] as const;
   return <View style={{gap:10}}><Text style={s.section}>Quick actions</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{actions.map(([symbol,label,press],i)=><Pressable key={label} accessibilityRole="button" onPress={press}
       style={{flexBasis:'46%',flexGrow:1,minHeight:62,justifyContent:'space-between',borderWidth:1,borderColor:i===0?'#D5F542':'#ddd',backgroundColor:i===0?'#D5F542':'white',padding:11}}><ActionIcon kind={symbol} inverse={false}/><Text style={{color:'#151515',fontSize:13,fontWeight:'700'}}>{label} ›</Text></Pressable>)}</View>

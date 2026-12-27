@@ -27,14 +27,14 @@ async function request(method:string,body?:string,revision=0) {
     return await res.json();
   } finally { clearTimeout(timeout); }
 }
-export function requestCode(email:string,purpose:'signup'|'reset'){
+export function requestCode(email:string,purpose:'signup'|'reset'|'login'){
   return request('POST',JSON.stringify({action:'request-code',email:email.trim(),purpose}));
 }
 export function resetPassword(email:string,code:string,password:string){
   return request('POST',JSON.stringify({action:'reset',email:email.trim(),code,password}));
 }
 const Context = createContext({unreadCount:0,demo:initial, update: (_patch:Partial<State>)=>{},notify:(_notice:Notice)=>{},synced:false,
-  accountId:"", member:false, signedIn:false, loading:false,otp:false,googleClient:'',login:async (_email:string,_password:string,_name?:string,_code?:string,_google?:boolean)=>{}});
+  accountId:"", member:false, signedIn:false, loading:false,otp:false,googleClient:'',login:async (_email:string,_password:string,_name?:string,_code?:string,_google?:boolean)=>{},loginWithCode:async (_email:string,_code:string)=>{}});
 export const useSession = () => useContext(Context);
 export function SessionProvider({children}:{children:ReactNode}) {
   const [demo,set] = useState(initial);
@@ -58,7 +58,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
         if(!active)return;
         setUnreadCount(result.total);
         if(latest!==undefined&&result.latest>latest){
-          notify(current=>current??{message:result.matchTitle?'New job match · '+result.matchTitle:'New activity · Check notifications'});
+          notify(current=>current??{message:result.candidateMatch?'Matching candidate nearby!':result.matchTitle?'New opportunity near you · '+result.matchTitle:'New activity · Check notifications'});
         }
         latest=Math.max(latest??0,result.latest);
       }catch{
@@ -69,12 +69,21 @@ export function SessionProvider({children}:{children:ReactNode}) {
     }
     const wake=(event:MessageEvent)=>{
       if(event.data?.type!=='swaan-activity'||event.origin!==window.location.origin)return;
+      if(event.data?.body)notify(current=>current??{message:String(event.data.body)});
       window.dispatchEvent(new Event('swaan-activity'));
       clearTimeout(timer);void check();
     };
-    if(Platform.OS==='web')navigator.serviceWorker?.addEventListener('message',wake);
+    const localWake=(event:Event)=>{
+      const detail=(event as CustomEvent<{body?:string}>).detail;
+      if(detail?.body)notify(current=>current??{message:String(detail.body)});
+      clearTimeout(timer);void check();
+    };
+    if(Platform.OS==='web'){
+      navigator.serviceWorker?.addEventListener('message',wake);
+      window.addEventListener('swaan-activity',localWake);
+    }
     void check();
-    return ()=>{active=false;clearTimeout(timer);if(Platform.OS==='web')navigator.serviceWorker?.removeEventListener('message',wake);};
+    return ()=>{active=false;clearTimeout(timer);if(Platform.OS==='web'){navigator.serviceWorker?.removeEventListener('message',wake);window.removeEventListener('swaan-activity',localWake);}};
   },[member,accountId]);
   const [mode,setMode]=useState(hosted?'loading':'local');
   const [providers,setProviders]=useState({otp:false,googleClient:''});
@@ -148,11 +157,17 @@ export function SessionProvider({children}:{children:ReactNode}) {
     if(!result.user)throw new Error('Could not open account.');
     restore(result);
   };
+  const loginWithCode=async (email:string,code:string)=>{
+    await queue.current;
+    const result=await request('POST',JSON.stringify({action:'otp-login',email:email.trim().toLowerCase(),code}));
+    if(!result.user)throw new Error('Could not open account.');
+    restore(result);
+  };
   if(hosted&&mode==='offline'&&!signedIn)return <View style={{flex:1,padding:26,gap:18,justifyContent:'center',backgroundColor:'white'}}>
     <Text accessibilityRole="alert" style={{fontSize:17,fontWeight:'600'}}>We couldn’t check your session.</Text>
     <Pressable accessibilityRole="button" onPress={()=>{setMode('loading');reload(n=>n+1);}} style={{padding:14,backgroundColor:'#151515'}}><Text style={{textAlign:'center',color:'white'}}>Retry connection</Text></Pressable>
   </View>;
-  return <Context.Provider value={{...providers,accountId:member?accountId:"",unreadCount,demo,update,notify,synced:signedIn&&mode==='ready',login,member,signedIn,loading:mode==='loading'}}>
+  return <Context.Provider value={{...providers,accountId:member?accountId:"",unreadCount,demo,update,notify,synced:signedIn&&mode==='ready',login,loginWithCode,member,signedIn,loading:mode==='loading'}}>
     {mode==='offline'&&<Text accessibilityRole="alert" style={{padding:10,backgroundColor:'#fff3cf'}}>Changes not synced. Reload to check the latest saved version.</Text>}
     {children}
     {notice&&<View style={{position:'absolute',bottom:96,maxWidth:'92%',alignSelf:'center',backgroundColor:'#171717',

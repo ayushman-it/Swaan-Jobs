@@ -1,6 +1,6 @@
 import {SwitchTrack} from './Motion';
 import {useState} from 'react';
-import {View,Text,Pressable,TextInput,Platform} from 'react-native';
+import {Linking,View,Text,Pressable,TextInput,Platform} from 'react-native';
 import {LineIcon} from './Discovery';
 import {Button,s} from './ui';
 
@@ -50,12 +50,203 @@ const groups:Record<string,string[]>={
  'Projects':['Project','Description','Role','Technologies','From','Until','URL'],
  'Skill details':['Skill','Category','Proficiency','Experience','Last used','Primary or additional']
 };
-export function MoreFields({raw,change,step}:{raw?:string;change:(next:string)=>void;step:number}){
+export type CertRecord={
+  Credential:string;
+  Issuer:string;
+  Issued:string;
+  Expiry:string;
+  'Credential ID':string;
+  'Verification URL':string;
+};
+export function parseCertificates(extraRaw?:string,legacyText?:string):CertRecord[]{
+  const x=readDetails(extraRaw);
+  try{
+    const arr=JSON.parse(x.Certificates||'[]');
+    if(Array.isArray(arr)&&arr.length){
+      return arr.filter(r=>r&&typeof r==='object'&&(r.Credential||r.Issuer)).map(r=>({
+        Credential:String(r.Credential||''),
+        Issuer:String(r.Issuer||''),
+        Issued:String(r.Issued||''),
+        Expiry:String(r.Expiry||''),
+        'Credential ID':String(r['Credential ID']||''),
+        'Verification URL':String(r['Verification URL']||''),
+      }));
+    }
+  }catch{}
+  return (legacyText||'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(line=>{
+    const [Credential='',Issuer='',Issued='']=line.split('|').map(p=>p.trim());
+    return {Credential,Issuer,Issued,Expiry:'','Credential ID':'','Verification URL':''};
+  });
+}
+export function formatCertificatesLegacy(items:CertRecord[]):string{
+  return items.map(c=>[c.Credential,c.Issuer,c.Issued].filter(Boolean).join(' | ')).join('\n');
+}
+const certIcon='<path d="M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM8.5 14 7 22l5-3 5 3-1.5-8"/>';
+const noticeOptions=['Currently working','Immediate','15 days','30 days','60+ days'];
+export function CertificateList({extraRaw,legacyText,onEdit,onRemove}:{extraRaw?:string;legacyText?:string;onEdit?:(index:number)=>void;onRemove?:(index:number)=>void}){
+  const items=parseCertificates(extraRaw,legacyText);
+  if(!items.length)return null;
+  return <View style={{gap:0}}>
+    {items.map((c,i)=>{
+      const url=c['Verification URL']?.trim()||'';
+      const safeUrl=/^https:\/\/[^\s]+$/i.test(url)?url:'';
+      const dates=[c.Issued?'Issued '+c.Issued:'',c.Expiry?'Expires '+c.Expiry:''].filter(Boolean).join(' · ');
+      return <View key={i} style={{flexDirection:'row',alignItems:'flex-start',gap:12,paddingVertical:12,borderTopWidth:i?1:0,borderColor:'#E4E6DF'}}>
+        <View style={{width:44,height:44,backgroundColor:'#F5F6F1',borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center'}}>
+          <LineIcon path={certIcon} size={22}/>
+        </View>
+        <View style={{flex:1,minWidth:0,gap:3}}>
+          <Text style={{fontSize:15,fontWeight:'700',color:'#151515'}}>{c.Credential}</Text>
+          {!!c.Issuer&&<Text style={{fontSize:13,color:'#151515'}}>{c.Issuer}</Text>}
+          {!!dates&&<Text style={{fontSize:12,color:'#60635B'}}>{dates}</Text>}
+          {!!c['Credential ID']&&<Text style={{fontSize:12,color:'#60635B'}}>Credential ID {c['Credential ID']}</Text>}
+          <View style={[s.row,{flexWrap:'wrap',gap:8,paddingTop:safeUrl||onEdit||onRemove?6:0}]}>
+            {!!safeUrl&&<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(safeUrl)}
+              style={{paddingHorizontal:10,paddingVertical:5,borderWidth:1,borderColor:'#151515',backgroundColor:'white'}}>
+              <Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>Show credential ↗</Text>
+            </Pressable>}
+            {!!onEdit&&<Pressable accessibilityRole="button" onPress={()=>onEdit(i)} hitSlop={4}>
+              <Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>Edit</Text>
+            </Pressable>}
+            {!!onRemove&&<Pressable accessibilityRole="button" onPress={()=>onRemove(i)} hitSlop={4}>
+              <Text style={{fontSize:12,fontWeight:'600',color:'#A32424'}}>Remove</Text>
+            </Pressable>}
+          </View>
+        </View>
+      </View>;
+    })}
+  </View>;
+}
+export function CertificatesEditor({extraRaw,legacyText,onChange}:{extraRaw?:string;legacyText?:string;onChange:(nextExtra:string,nextLegacy:string)=>void}){
+  const items=parseCertificates(extraRaw,legacyText);
+  const [editingIndex,setEditingIndex]=useState<number|null>(null);
+  const [draft,setDraft]=useState<CertRecord>({Credential:'',Issuer:'',Issued:'',Expiry:'','Credential ID':'','Verification URL':''});
+  const [err,setErr]=useState('');
+  const sync=(next:CertRecord[])=>{
+    const x=readDetails(extraRaw);
+    onChange(JSON.stringify({...x,Certificates:JSON.stringify(next)}),formatCertificatesLegacy(next));
+  };
+  const openAdd=()=>{
+    setErr('');
+    setDraft({Credential:'',Issuer:'',Issued:'',Expiry:'','Credential ID':'','Verification URL':''});
+    setEditingIndex(-1);
+  };
+  const openEdit=(i:number)=>{
+    setErr('');
+    setDraft({...items[i]});
+    setEditingIndex(i);
+  };
+  const saveCert=()=>{
+    const name=draft.Credential.trim(),issuer=draft.Issuer.trim(),url=draft['Verification URL'].trim();
+    if(!name||!issuer){setErr('Enter both certificate name and issuing organization.');return;}
+    if(url&&!/^https:\/\/[^\s]+$/i.test(url)){setErr('Credential URL must start with https://');return;}
+    const clean:CertRecord={
+      Credential:name,Issuer:issuer,
+      Issued:draft.Issued.trim(),Expiry:draft.Expiry.trim(),
+      'Credential ID':draft['Credential ID'].trim(),'Verification URL':url,
+    };
+    const next=editingIndex===-1?[...items,clean]:items.map((c,i)=>i===editingIndex?clean:c);
+    sync(next);
+    setEditingIndex(null);setErr('');
+  };
+  return <View style={{backgroundColor:'white',borderWidth:1,borderColor:'#E4E6DF',padding:12,gap:10}}>
+    <View style={[s.row,{justifyContent:'space-between'}]}>
+      <Text style={s.section}>Licenses & certifications</Text>
+      {editingIndex===null&&<Pressable accessibilityRole="button" onPress={openAdd}
+        style={{paddingHorizontal:10,paddingVertical:6,backgroundColor:'#D5F542',borderWidth:1,borderColor:'#151515'}}>
+        <Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>+ Add</Text>
+      </Pressable>}
+    </View>
+    {!items.length&&editingIndex===null&&<Text style={s.muted}>Add certificates or licenses to build trust with recruiters (optional).</Text>}
+    <CertificateList extraRaw={extraRaw} legacyText={legacyText} onEdit={editingIndex===null?openEdit:undefined}
+      onRemove={editingIndex===null?i=>sync(items.filter((_,idx)=>idx!==i)):undefined}/>
+    {editingIndex!==null&&<View style={{backgroundColor:'#F5F6F1',padding:12,gap:8,borderWidth:1,borderColor:'#E4E6DF'}}>
+      <Text style={{fontSize:13,fontWeight:'700'}}>{editingIndex===-1?'Add license or certification':'Edit license or certification'}</Text>
+      <TextInput style={[s.input,{backgroundColor:'white'}]} placeholder="Name (e.g. Meta Front-End Developer) *" accessibilityLabel="Certificate name" maxLength={120} value={draft.Credential} onChangeText={v=>setDraft({...draft,Credential:v})}/>
+      <TextInput style={[s.input,{backgroundColor:'white'}]} placeholder="Issuing organization (e.g. Coursera) *" accessibilityLabel="Issuing organization" maxLength={120} value={draft.Issuer} onChangeText={v=>setDraft({...draft,Issuer:v})}/>
+      <View style={[s.row,{gap:8}]}>
+        <TextInput style={[s.input,{flex:1,backgroundColor:'white'}]} placeholder="Issue date (e.g. Jun 2024)" accessibilityLabel="Issue date" maxLength={30} value={draft.Issued} onChangeText={v=>setDraft({...draft,Issued:v})}/>
+        <TextInput style={[s.input,{flex:1,backgroundColor:'white'}]} placeholder="Expiry date (optional)" accessibilityLabel="Expiry date" maxLength={30} value={draft.Expiry} onChangeText={v=>setDraft({...draft,Expiry:v})}/>
+      </View>
+      <TextInput style={[s.input,{backgroundColor:'white'}]} placeholder="Credential ID (optional)" accessibilityLabel="Credential ID" maxLength={80} value={draft['Credential ID']} onChangeText={v=>setDraft({...draft,'Credential ID':v})}/>
+      <TextInput style={[s.input,{backgroundColor:'white'}]} placeholder="Credential URL (optional, https://…)" accessibilityLabel="Credential URL" autoCapitalize="none" maxLength={250} value={draft['Verification URL']} onChangeText={v=>setDraft({...draft,'Verification URL':v})}/>
+      {!!err&&<Text accessibilityRole="alert" style={{fontSize:12,color:'#A32424'}}>{err}</Text>}
+      <View style={[s.row,{gap:8}]}>
+        <Button primary label="Save certificate" onPress={saveCert}/>
+        <Button label="Cancel" onPress={()=>{setEditingIndex(null);setErr('');}}/>
+      </View>
+    </View>}
+  </View>;
+}
+export function MoreFields({raw,change,step,customCategories=[],onAddCategory,onRemoveCategory}:{raw?:string;change:(next:string)=>void;step:number;customCategories?:string[];onAddCategory?:(name:string)=>void;onRemoveCategory?:(name:string)=>void}){
  const x=readDetails(raw),[open,show]=useState('');
+ const [newCat,setNewCat]=useState('');
  const set=(k:string,v:string)=>change(JSON.stringify({...x,[k]:v}));
  const input=(k:string,label:string)=><View key={k} style={{gap:4}}><Text>{label}</Text><TextInput maxLength={400} style={s.input} value={x[k]||''} accessibilityLabel={label} onChangeText={v=>set(k,v)}/></View>;
  const options=(k:string,title:string,values:string[])=><View key={k} style={{gap:6}}><Text style={s.section}>{title}</Text><View style={[s.row,{flexWrap:'wrap'}]}>{values.map(v=><Button label={v} key={v} primary={x[k]===v} onPress={()=>set(k,v)}/>)}</View></View>;
- if(step===0)return <View style={{gap:10}}>{options('category','Job category',Object.keys(categories))}{options('level','Experience level',['Fresher','Experienced'])}{options('availability','Availability',['Actively looking','Open to opportunities','Not available'])}</View>;
+ const builtIn=Object.keys(categories);
+ const savedCustom=[...new Set([...customCategories,...(x.category&&!builtIn.includes(x.category)?[x.category]:[])])];
+ const addCustom=()=>{
+   const clean=newCat.trim().replace(/\s+/g,' ');
+   if(!clean||clean.length>40)return;
+   const match=[...builtIn,...savedCustom].find(v=>v.toLowerCase()===clean.toLowerCase());
+   const picked=match||clean;
+   set('category',picked);
+   if(!match)onAddCategory?.(clean);
+   setNewCat('');
+ };
+ if(step===0)return <View style={{gap:12}}>
+  <View style={{gap:6}}>
+    <Text style={s.section}>Job category</Text>
+    <View style={[s.row,{flexWrap:'wrap',gap:6}]}>
+      {builtIn.map(v=><Button label={v} key={v} primary={x.category===v} onPress={()=>set('category',v)}/>)}
+      {savedCustom.map(v=><View key={'c-'+v} style={{flexDirection:'row'}}>
+        <Button label={v} primary={x.category===v} onPress={()=>set('category',v)}/>
+        {!!onRemoveCategory&&<Pressable accessibilityRole="button" accessibilityLabel={'Remove '+v}
+          onPress={()=>{onRemoveCategory(v);if(x.category===v)set('category','');}}
+          style={{width:34,borderWidth:1,borderLeftWidth:0,borderColor:x.category===v?'#D5F542':'#ddd',backgroundColor:x.category===v?'#D5F542':'white',alignItems:'center',justifyContent:'center'}}>
+          <Text style={{fontSize:16,color:'#151515'}}>×</Text>
+        </Pressable>}
+      </View>)}
+    </View>
+    <View style={{flexDirection:'row',alignItems:'stretch',borderWidth:1,borderColor:'#ccc',marginTop:4}}>
+      <TextInput style={[s.input,{flex:1,minHeight:42,borderWidth:0,backgroundColor:'white'}]} maxLength={40}
+        placeholder="Add your own category (e.g. Video Editor)" accessibilityLabel="Add custom job category"
+        value={newCat} onChangeText={setNewCat} onSubmitEditing={addCustom}/>
+      <Pressable accessibilityRole="button" disabled={!newCat.trim()} onPress={addCustom}
+        style={{minWidth:64,justifyContent:'center',alignItems:'center',backgroundColor:newCat.trim()?'#D5F542':'#F5F6F1'}}>
+        <Text style={{fontSize:13,fontWeight:'700',color:newCat.trim()?'#151515':'#777'}}>+ Add</Text>
+      </Pressable>
+    </View>
+  </View>
+  {options('level','Experience level',['Fresher','Experienced'])}
+  {x.level==='Experienced'&&<View style={{backgroundColor:'#F5F6F1',padding:12,gap:10,borderWidth:1,borderColor:'#E4E6DF'}}>
+    <Text style={{fontSize:13,fontWeight:'700'}}>Experience details</Text>
+    <View style={[s.row,{gap:8}]}>
+      <View style={{flex:1,gap:4}}>
+        <Text style={{fontSize:12}}>Years</Text>
+        <TextInput style={[s.input,{backgroundColor:'white'}]} keyboardType="numeric" maxLength={2} placeholder="e.g. 2" accessibilityLabel="Total years of experience" value={x['Total years']||''} onChangeText={v=>set('Total years',v.replace(/\D/g,''))}/>
+      </View>
+      <View style={{flex:1,gap:4}}>
+        <Text style={{fontSize:12}}>Months (0–11)</Text>
+        <TextInput style={[s.input,{backgroundColor:'white'}]} keyboardType="numeric" maxLength={2} placeholder="e.g. 6" accessibilityLabel="Additional months of experience" value={x['Additional months']||''} onChangeText={v=>{const n=v.replace(/\D/g,'');set('Additional months',n&&Number(n)>11?'11':n);}}/>
+      </View>
+    </View>
+    <TextInput style={[s.input,{backgroundColor:'white'}]} maxLength={120} placeholder="Current or last role (e.g. Web Developer)" accessibilityLabel="Current or last role" value={x.lastRole||''} onChangeText={v=>set('lastRole',v)}/>
+    <TextInput style={[s.input,{backgroundColor:'white'}]} maxLength={120} placeholder="Current or last company (optional)" accessibilityLabel="Current or last company" value={x.lastCompany||''} onChangeText={v=>set('lastCompany',v)}/>
+    <View style={{gap:5}}>
+      <Text style={{fontSize:12}}>Notice period / status</Text>
+      <View style={[s.row,{flexWrap:'wrap',gap:6}]}>
+        {noticeOptions.map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:x['Notice period']===v}}
+          onPress={()=>set('Notice period',v)}
+          style={{paddingHorizontal:9,paddingVertical:6,borderWidth:1,borderColor:x['Notice period']===v?'#151515':'#ddd',backgroundColor:x['Notice period']===v?'#D5F542':'white'}}>
+          <Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>{v}</Text>
+        </Pressable>)}
+      </View>
+    </View>
+  </View>}
+  {options('availability','Availability',['Actively looking','Open to opportunities','Not available'])}
+ </View>;
  if(step!==1)return null;
  return <View style={{gap:12}}>
   {(categories[x.category]||[]).map(label=>input(x.category+'.'+label,label))}

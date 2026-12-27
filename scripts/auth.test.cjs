@@ -56,6 +56,18 @@ test('Local email verification, persistent device login, reset and logout',async
   const b=client();
   await b.send({email,password},401);
   assert.equal((await b.send({email,password:next})).user,user);
+  const otpUser=client();
+  const loginReq={action:'request-code',email,purpose:'login'};
+  assert.deepEqual(await otpUser.send(loginReq),{requested:true});
+  await otpUser.send(loginReq,429);
+  const loginCode=mail();
+  await other.send({action:'otp-login',email,code:loginCode},422);
+  await otpUser.send({action:'otp-login',email,code:'000000'},422);
+  const otpRes=await otpUser.send({action:'otp-login',email,code:loginCode});
+  assert.equal(otpRes.user,user);
+  assert.ok(otpUser.jar.SWAANDEVICE);
+  await otpUser.send({action:'otp-login',email,code:loginCode},422);
+  assert.deepEqual(await client().send({action:'request-code',email:'nobody@example.test',purpose:'login'}),{requested:true});
   const before=b.jar.SWAANDEVICE;
   await b.send('logout');
   const expired=client();expired.jar.SWAANDEVICE=before;

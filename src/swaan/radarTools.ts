@@ -1,3 +1,14 @@
+export const RADAR_RADII=[1,5,10,25] as const;
+export type NearbyCandidate={
+  owner:string;
+  profileId:number;
+  name:string;
+  title:string;
+  lat:number;
+  lon:number;
+  distanceKm:number;
+  score:number;
+};
 export type Point={lat:number;lon:number};
 export type Pin={id:number;title:string;company:string;pay?:string;lat?:number|null;lon?:number|null};
 export function distanceKm(a:Point,b:Point){

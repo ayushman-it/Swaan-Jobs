@@ -41,10 +41,10 @@ export function localTime(raw:string){
   return date.toDateString()===new Date().toDateString()?time:date.toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+time;
 }
 
-type Notice={id:number;actor:string;action:string;job:number;seen:number;created:string};
+type Notice={id:number;actor:string;action:string;job:number;seen:number;created:string;profileId?:number;route?:string};
 export function Notifications({events,name,jobTitle,open,read,go,status}:{events:Notice[];name:(id:string)=>string;jobTitle:(id:number)=>string|undefined;open:(e:Notice)=>void;read:()=>void;go:Go;status?:ReactNode}){
   const [filter,set]=useState('All');
-  const category=(e:Notice)=>e.action==='job-match'?'Job matches':e.action==='message'?'Messages':e.action==='follow'?'Followers':'Applications';
+  const category=(e:Notice)=>(e.action==='job-match'||e.action==='candidate-match')?'Job matches':e.action==='message'?'Messages':e.action==='follow'?'Followers':'Applications';
   const visible=events.filter(e=>filter==='All'||(filter==='Unread'?!e.seen:category(e)===filter));
   const count=events.filter(e=>!e.seen).length;
   return <View style={s.fill}>
@@ -61,7 +61,11 @@ export function Notifications({events,name,jobTitle,open,read,go,status}:{events
         detail={filter==='All'?'New followers, messages and application updates will appear here.':'Try another filter to see more updates.'}
         label={filter==='All'?'Explore jobs':'Show all'} action={()=>filter==='All'?go('search'):set('All')}/></View>}
       {visible.map(e=>{
-        const text=e.action==='job-match'?'has a job matching your skills · '+(jobTitle(e.job)||'Job no longer available'):e.action==='message'?'sent you a message':e.action==='follow'?'followed you':e.action==='applied'?'applied for '+(jobTitle(e.job)||'your job'):'updated your application for '+(jobTitle(e.job)||'a job')+' · '+e.action;
+        const text=e.action==='candidate-match'
+          ?'— Matching candidate nearby! An available candidate matches your job requirements.'
+          :e.action==='job-match'
+            ?(e.route?'— New opportunity near you! A nearby recruiter is looking for someone with your skills.':'has a job matching your skills · '+(jobTitle(e.job)||'Job no longer available'))
+            :e.action==='message'?'sent you a message':e.action==='follow'?'followed you':e.action==='applied'?'applied for '+(jobTitle(e.job)||'your job'):'updated your application for '+(jobTitle(e.job)||'a job')+' · '+e.action;
         return <Pressable key={e.id} accessibilityRole="button" onPress={()=>open(e)}
           style={({pressed})=>[s.row,{backgroundColor:pressed?'#eee':'#fff',paddingVertical:16,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
           <Portrait name={name(e.actor)} value="initials" size={42}/>

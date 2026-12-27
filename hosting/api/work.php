@@ -167,13 +167,18 @@ $id=(int)($_GET['id']??0);
 $op=$_GET['work'];
 require_once __DIR__.'/push.php';
 pushSchema($db);
+require_once __DIR__.'/radar.php';
+radarSchema($db);
 if(str_starts_with($op,'push-'))pushRequest($op,$method,$uid);
+if(str_starts_with($op,'radar-')||in_array($op,['block-user','unblock-user'],true))radarRequest($op,$method,$uid);
 if ($method==='GET' && $op==='unread-count') {
     $summary=queryWork("SELECT COUNT(*) total, MAX(id) latest FROM events
         WHERE recipient=? AND seen=0 AND (action<>'message' OR actor NOT IN
         (SELECT peer FROM chat_state WHERE owner=? AND folder='Spam'))",$uid,$uid)->fetch();
-    $match=queryWork("SELECT e.title FROM events n JOIN entries e ON n.job=e.id WHERE n.id=? AND n.recipient=? AND n.action='job-match' AND e.removed=0",$summary['latest'],$uid)->fetchColumn();
-    respond(200,['matchTitle'=>$match?:null,'total'=>(int)$summary['total'],'latest'=>(int)$summary['latest']]);
+    $latestRow=queryWork("SELECT n.action,e.title FROM events n LEFT JOIN entries e ON n.job=e.id AND e.removed=0 WHERE n.id=? AND n.recipient=?",$summary['latest'],$uid)->fetch();
+    $match=($latestRow&&$latestRow['action']==='job-match')?($latestRow['title']?:null):null;
+    $candidateMatch=($latestRow&&$latestRow['action']==='candidate-match');
+    respond(200,['matchTitle'=>$match,'candidateMatch'=>$candidateMatch,'total'=>(int)$summary['total'],'latest'=>(int)$summary['latest']]);
 }
 if ($method==='GET' && in_array($op,['resume','photo','public-resume'],true)) {
     if ($op==='public-resume') {
@@ -194,7 +199,7 @@ if ($method==='POST' && $op==='quote') {
 if ($method==='POST') {
     $db->exec('BEGIN IMMEDIATE');
     switch ($op) {
-        case 'contact-settings':case 'default-profile':case 'duplicate-profile':case 'profile-archive':case 'profile-active':case 'profile-radar':case 'remove-resume':
+        case 'contact-settings':case 'default-profile':case 'duplicate-profile':case 'profile-archive':case 'profile-active':case 'profile-radar':case 'remove-resume':case 'add-category':case 'remove-category':
             if($op==='duplicate-profile'&&!canMessage($uid))respond(403,['error'=>'Premium required for multiple job profiles']);
             careerAction($op,$id,$uid);
             break;
@@ -359,7 +364,12 @@ if ($method==='POST') {
                     queryWork('INSERT OR REPLACE INTO job_map VALUES(?,?,?,?)',$job,$category,$lat,$lon);
                 }
                 if ($kind==='profile') {
-                    if(isset($_POST['extra']))queryWork('INSERT INTO career_settings(profile,extra) VALUES(?,?) ON CONFLICT(profile) DO UPDATE SET extra=excluded.extra',$job,profileExtra($_POST['extra']));
+                    if(isset($_POST['extra'])){
+                        $safeExtra=profileExtra($_POST['extra']);
+                        queryWork('INSERT INTO career_settings(profile,extra) VALUES(?,?) ON CONFLICT(profile) DO UPDATE SET extra=excluded.extra',$job,$safeExtra);
+                        $decodedExtra=json_decode($safeExtra,true);
+                        if(is_array($decodedExtra)&&!empty($decodedExtra['category'])&&is_string($decodedExtra['category']))saveCustomCategory($uid,$decodedExtra['category']);
+                    }
                     if (isset($_FILES['resume'])) storeProfileFile((int)$job,'resume',$_FILES['resume']);
                     if (isset($_POST['achievements']) || isset($_POST['resume_public'])) {
                         $old=queryWork('SELECT * FROM profile_details WHERE profile=?',$job)->fetch();
@@ -476,16 +486,13 @@ if ($method==='POST') {
             break;
         default: respond(400,['error'=>'Unknown action']);
     }
-    if(in_array($op,['boost-job','boost','availability','profile-visibility','restore'],true)||($op==='entry'&&in_array($kind,['job','profile'],true)))matchAlerts($uid,$op,(int)($op==='entry'?$job:$id));
-    $db->exec('COMMIT');
-    if($db->query("SELECT 1 FROM push_queue WHERE due<=CAST(strftime('%s','now') AS INTEGER) LIMIT 1")->fetchColumn()){
-        register_shutdown_function(static function()use($db){
-            session_write_close();
-            if(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
-            elseif(function_exists('litespeed_finish_request'))litespeed_finish_request();
-            try{pushRun($db);}catch(Throwable){error_log('Swaan push worker failed');}
-        });
+    if(in_array($op,['boost-job','boost','availability','profile-visibility','profile-radar','profile-active','profile-archive','restore'],true)||($op==='entry'&&in_array($kind,['job','profile'],true))){
+        matchAlerts($uid,$op,(int)($op==='entry'?$job:$id));
+        $focusJob=($op==='entry'&&$kind==='job')?(int)$job:(($op==='boost-job'||$op==='restore')?(int)$id:null);
+        runRadarMatching($db,$uid,$focusJob);
     }
+    $db->exec('COMMIT');
+    pushFlushIfDue($db);
     respond(200,['ok'=>true]);
 }
 if ($method!=='GET' || $op!=='list') respond(405,['error'=>'Invalid request']);
@@ -498,6 +505,7 @@ foreach ($all('SELECT * FROM companies') as $row) {
 }
 respond(200,[
  'companies'=>(object)$companies,
+ 'customCategories'=>queryWork('SELECT name FROM custom_categories WHERE owner=? ORDER BY rowid ASC',$uid)->fetchAll(PDO::FETCH_COLUMN),
  'account'=>queryWork('SELECT * FROM career_account WHERE owner=?',$uid)->fetch(PDO::FETCH_ASSOC)?:null,
  'mutual'=>!empty($_GET['peer'])&&mutualChat($uid,(string)$_GET['peer']),
  'premium'=>premiumInfo($uid),
@@ -524,7 +532,7 @@ respond(200,[
  ORDER BY ev.id ASC",$uid),
  'folders'=>(object)queryWork('SELECT peer,folder FROM chat_state WHERE owner=?',$uid)->fetchAll(PDO::FETCH_KEY_PAIR),
  'unread'=>$all("SELECT DISTINCT actor FROM events WHERE recipient=? AND action='message' AND seen=0",$uid),
- 'events'=>$all("SELECT *, (SELECT profile FROM match_profile WHERE event=events.id) profileId FROM events WHERE recipient=? AND (action<>'message' OR actor NOT IN (SELECT peer FROM chat_state WHERE owner=? AND folder='Spam')) ORDER BY id DESC LIMIT 100",$uid,$uid),
+ 'events'=>$all("SELECT *, (SELECT profile FROM match_profile WHERE event=events.id) profileId, (SELECT route FROM radar_event_meta WHERE event=events.id) route FROM events WHERE recipient=? AND (action<>'message' OR actor NOT IN (SELECT peer FROM chat_state WHERE owner=? AND folder='Spam')) ORDER BY id DESC LIMIT 100",$uid,$uid),
  'me'=>$uid,
  'courses'=>queryWork('SELECT count(*) FROM courses WHERE owner=? AND archived=0',$uid)->fetchColumn(),
  'talent'=>$all("SELECT e.id profileId,CASE WHEN EXISTS(SELECT 1 FROM career_settings WHERE profile=e.id AND json_extract(extra,'$.availability')='Not available') THEN 0 ELSE 1 END looking, labels.headline,labels.certificates,e.owner,e.title,e.detail,e.city,i.experience,i.skills,i.schedule,p.availability,p.projects, COALESCE((SELECT achievements FROM profile_details WHERE profile=e.id),'') achievements, EXISTS(SELECT 1 FROM profile_details d JOIN media m ON m.entry=d.profile AND m.kind='resume' WHERE d.profile=e.id AND d.resume_public=1) resumePublic, COALESCE((SELECT active FROM availability WHERE owner=e.owner),1) available,

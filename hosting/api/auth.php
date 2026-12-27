@@ -66,12 +66,12 @@ function testMailbox():bool {
     return $local && PHP_SAPI==='cli-server' && getenv('SWAAN_TEST_MAILBOX')==='1';
 }
 function otpEnabled():bool {
-    return testMailbox() || (getenv('SWAAN_OTP_ENABLED')==='1' && function_exists('mail') &&
+    return testMailbox() || mailConfig()!==null || (getenv('SWAAN_OTP_ENABLED')==='1' && function_exists('mail') &&
         filter_var(getenv('SWAAN_OTP_FROM'),FILTER_VALIDATE_EMAIL));
 }
 function issueCode(string $email,string $purpose):never {
     if(!otpEnabled())respond(503,['error'=>'Email verification is not connected yet.']);
-    if(!in_array($purpose,['signup','reset'],true))respond(422,['error'=>'Invalid request']);
+    if(!in_array($purpose,['signup','reset','login'],true))respond(422,['error'=>'Invalid request']);
     $db=authTables();
     $now=time();
     $session=hash('sha256',session_id());
@@ -92,11 +92,18 @@ function issueCode(string $email,string $purpose):never {
     $q=$db->prepare('SELECT id FROM accounts WHERE email=?');
     $q->execute([$email]);
     $owner=$q->fetchColumn();
-    if(($purpose==='signup'&&!$owner)||($purpose==='reset'&&$owner&&$owner!=='demo')){
+    if(($purpose==='signup'&&!$owner)||(($purpose==='reset'||$purpose==='login')&&$owner&&$owner!=='demo')){
         if(testMailbox())file_put_contents(storage().'/test-mail.txt',$code,LOCK_EX);
         else {
-            $action=$purpose==='reset'?'reset your password':'verify your email';
-            $sent=mail($email,'Swaan Jobs verification code',"Use $code to $action on Swaan Jobs. It expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.",'From: '.getenv('SWAAN_OTP_FROM'));
+            $action=$purpose==='reset'?'reset your password':($purpose==='login'?'sign in to your account':'verify your email');
+            $subject='Swaan Jobs verification code';
+            $message="Use $code to $action on Swaan Jobs. It expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.";
+            $smtp=mailConfig();
+            if($smtp!==null){
+                $sent=sendSmtpMail($smtp,$email,$subject,$message);
+            } else {
+                $sent=mail($email,$subject,$message,'From: '.getenv('SWAAN_OTP_FROM'));
+            }
             if(!$sent)error_log('Swaan Jobs mail transport failed');
         }
     }
@@ -112,6 +119,17 @@ function verifyCode(PDO $db,string $email,string $purpose,string $code):void {
         respond(422,['error'=>'Invalid or expired code. Request a new code if needed.']);
     }
     $db->prepare('DELETE FROM email_challenges WHERE email=?')->execute([$email]);
+}
+function verifyLoginCode(PDO $db,string $email,string $code):string {
+    verifyCode($db,$email,'login',$code);
+    $q=$db->prepare("SELECT id FROM accounts WHERE email=? AND id<>'demo'");
+    $q->execute([$email]);
+    $id=$q->fetchColumn();
+    if(!$id){
+        $db->exec('COMMIT');
+        respond(422,['error'=>'Invalid or expired code. Request a new code if needed.']);
+    }
+    return (string)$id;
 }
 function resetPassword(string $email,string $password,string $code):never {
     if(!otpEnabled())respond(503,['error'=>'Email recovery is not connected yet.']);
