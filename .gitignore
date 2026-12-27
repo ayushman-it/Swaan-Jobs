@@ -31,7 +31,21 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+.env.*
+!.env.example
 .env*.local
+
+# Firebase private credentials & local databases
+firebase-sender.json
+firebase-web.json
+*-firebase-adminsdk-*.json
+*.sqlite
+*.sqlite3
+*.db
+
+# Local hosting metadata
+.hostinger/
 
 # typescript
 *.tsbuildinfo

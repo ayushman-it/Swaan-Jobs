@@ -1,0 +1,30 @@
+<?php
+define('SWAAN_API',true);
+require __DIR__.'/../hosting/api/push.php';
+$db=new PDO('sqlite::memory:');
+$db->exec("CREATE TABLE logins(digest TEXT,owner TEXT,expires INTEGER);
+CREATE TABLE events(id INTEGER PRIMARY KEY,recipient TEXT,actor TEXT,action TEXT,seen INTEGER DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE chat_state(owner TEXT,peer TEXT,folder TEXT);
+INSERT INTO logins VALUES('d','a',2147483647),('e','a',1),('f','b',2147483647);");
+pushSchema($db);
+$db->exec("INSERT INTO push_devices VALUES('d','a','a-token'),('e','a','expired'),('f','b','b-token')");
+function verifyPush($ok){if(!$ok)throw new Exception('Push assertion failed');}
+$event="INSERT INTO events(recipient,actor,action) VALUES('a','b','message')";
+$db->exec($event);
+$sent=[];
+$send=function($p)use(&$sent){$sent[]=$p;return [200,[]];};
+pushDrain($db,$send);
+pushDrain($db,$send);
+verifyPush(count($sent)===1&&$sent[0]['message']['token']==='a-token');
+$db->exec("INSERT INTO chat_state VALUES('a','b','Spam');".$event);
+pushDrain($db,$send);
+verifyPush(count($sent)===1);
+$db->exec('DELETE FROM chat_state;'.$event);
+pushDrain($db,fn()=>[503,[]]);
+verifyPush($db->query('SELECT tries FROM push_queue')->fetchColumn()==1);
+$db->exec('UPDATE push_queue SET due=0');
+pushDrain($db,fn()=>[404,['error'=>['details'=>[['errorCode'=>'UNREGISTERED']]]]]);
+verifyPush(!$db->query("SELECT 1 FROM push_devices WHERE device='d'")->fetchColumn());
+$db->exec("DELETE FROM logins WHERE digest='f'");
+verifyPush(!$db->query("SELECT 1 FROM push_devices WHERE device='f'")->fetchColumn());
+echo "Push queue checks passed\n";

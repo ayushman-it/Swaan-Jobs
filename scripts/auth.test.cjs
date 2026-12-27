@@ -1,0 +1,64 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const path=require('node:path'),fs=require('node:fs'),net=require('node:net');
+
+test('Local email verification, persistent device login, reset and logout',async t=>{
+  const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'swaan-mail-'));
+  const probe=net.createServer().listen(0,'127.0.0.1');
+  await once(probe,'listening');
+  const {port}=probe.address();probe.close();await once(probe,'close');
+  const php=spawn('php',['-S','127.0.0.1:'+port,'-t',path.resolve(__dirname,'../hosting')],{windowsHide:true,
+    env:{...process.env,SWAAN_PRIVATE_DIR:tmp,SWAAN_TEST_MAILBOX:'1'}});
+  t.after(()=>php.kill());
+  await once(php.stderr,'data');php.stderr.resume();
+  function client(){
+    const jar={};
+    return {jar,async send(data,status=200){
+      const response=await fetch('http://127.0.0.1:'+port+'/api/session.php',{
+        method:data==='logout'?'DELETE':data?'POST':'GET',body:data&&data!=='logout'?JSON.stringify(data):undefined,
+        headers:{'Content-Type':'application/json','X-Swaan-Preview':'1',Cookie:Object.entries(jar).map(([k,v])=>k+'='+v).join('; ')}});
+      const result=await response.json();
+      assert.equal(response.status,status,result.error||'HTTP '+response.status);
+      for(const value of response.headers.getSetCookie()){
+        const [key,token]=value.split(';')[0].split('=');
+        if(token==='deleted')delete jar[key];else jar[key]=token;
+      }
+      return result;
+    }};
+  }
+  const a=client(),other=client();
+  const email='signup@example.test',password='example-test-pass1';
+  const signup={email,password,name:'Example'};
+  const mail=()=>fs.readFileSync(path.join(tmp,'test-mail.txt'),'utf8');
+  assert.equal((await a.send()).otp,true);
+  await a.send(signup,422);
+  const request={action:'request-code',email,purpose:'signup'};
+  assert.deepEqual(await a.send(request),{requested:true});
+  await a.send(request,429);
+  const code=mail();
+  await other.send({...signup,code},422);
+  await a.send({...signup,code:'000000'},422);
+  const user=(await a.send({...signup,code})).user;
+  assert.ok(user);
+  const token=a.jar.SWAANDEVICE;
+  assert.ok(token);
+  delete a.jar.SWAANPREVIEW;
+  assert.equal((await a.send()).user,user);
+  const reset=client();
+  await reset.send({...request,purpose:'reset'});
+  const next='new-password-test';
+  const change={action:'reset',email,code:mail(),password:next};
+  await reset.send(change);
+  await reset.send(change,422);
+  assert.equal((await a.send()).user,null);
+  const b=client();
+  await b.send({email,password},401);
+  assert.equal((await b.send({email,password:next})).user,user);
+  const before=b.jar.SWAANDEVICE;
+  await b.send('logout');
+  const expired=client();expired.jar.SWAANDEVICE=before;
+  assert.equal((await expired.send()).user,null);
+  await expired.send({action:'google',code:'disabled'},403);
+});
