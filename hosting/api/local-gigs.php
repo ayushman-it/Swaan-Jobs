@@ -35,3 +35,45 @@ function gigDistance(float $lat, float $lon, float $otherLat, float $otherLon): 
         + cos(deg2rad($lat))*cos(deg2rad($otherLat))*sin(deg2rad($otherLon-$lon)/2)**2;
     return 6371*2*asin(sqrt(max(0,min(1,$a))));
 }
+
+function gigHandle(string $uid,string $method): never {
+    $db=db(); gigSchema($db);
+    $now=time();
+    $db->prepare('DELETE FROM local_gig_profiles WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)')->execute();
+    $category=$_GET['category']??'';
+    if (!in_array($category,GIG_CATEGORIES,true)) respond(422,['error'=>'Invalid category']);
+    if ($method==='POST') {
+        if (explode(';',$_SERVER['CONTENT_TYPE']??'')[0]!=='application/json') respond(415,['error'=>'JSON required']);
+        $raw=file_get_contents('php://input',false,null,0,4097);
+        $p=json_decode($raw,true);
+        if(strlen($raw)>4096 || !is_array($p)) respond(422,['error'=>'Invalid input']);
+        if (($p['online']??null)===false) {
+            $db->prepare('UPDATE local_gig_profiles SET available=0,lat=NULL,lon=NULL WHERE owner=? AND category=?')->execute([$uid,$category]);
+            respond(200,['ok'=>true]);
+        }
+        $city=$p['city']??null; $area=$p['area']??null; $phone=$p['phone']??null;
+        if (($p['online']??null)!==true || ($p['consent']??null)!==true ||
+            !is_string($city)||!is_string($area)||!is_string($phone)||
+            !trim($city)||!trim($area)||strlen($city)>100||strlen($area)>100||
+            !preg_match('/^[6-9][0-9]{9}$/D',$phone)||!gigCoordinates($p['lat']??null,$p['lon']??null))
+            respond(422,['error'=>'Enter city, area, valid phone and allow location sharing']);
+        $db->prepare('INSERT INTO local_gig_profiles(owner,category,city,area,phone,contact_consent,available,lat,lon,updated_at) VALUES(?,?,?,?,?,1,1,?,?,?) ON CONFLICT(owner,category) DO UPDATE SET city=excluded.city,area=excluded.area,phone=excluded.phone,contact_consent=1,available=1,lat=excluded.lat,lon=excluded.lon,updated_at=excluded.updated_at')->execute([$uid,$category,trim($city),trim($area),$phone,$p['lat'],$p['lon'],$now]);
+        respond(200,['ok'=>true]);
+    }
+    if ($method!=='GET') respond(405,['error'=>'Method not allowed']);
+    $lat=filter_var($_GET['lat']??null,FILTER_VALIDATE_FLOAT); $lon=filter_var($_GET['lon']??null,FILTER_VALIDATE_FLOAT);
+    $radius=filter_var($_GET['radius']??null,FILTER_VALIDATE_INT);
+    if(!gigCoordinates($lat,$lon)||!in_array($radius,GIG_RADII,true)) respond(422,['error'=>'Invalid search location']);
+    $city=$_GET['city']??''; $area=$_GET['area']??'';
+    if(!is_string($city)||!is_string($area)||strlen($city)>100||strlen($area)>100) respond(422,['error'=>'Invalid area']);
+    $q=$db->prepare('SELECT g.*,m.name FROM local_gig_profiles g JOIN members m ON m.id=g.owner WHERE g.category=? AND g.owner<>? AND g.available=1 AND g.contact_consent=1 AND g.updated_at>=? AND (?=\'\' OR lower(g.city)=lower(?)) AND (?=\'\' OR lower(g.area)=lower(?))');
+    $q->execute([$category,$uid,$now-GIG_AVAILABILITY_TTL,$city,$city,$area,$area]);
+    $out=[];
+    foreach($q as $row){
+        $d=gigDistance($lat,$lon,(float)$row['lat'],(float)$row['lon']);
+        if($d>$radius) continue;
+        $out[]=['name'=>$row['name'],'area'=>$row['area'],'phone'=>$row['phone'],'distance'=>round($d,1),'lat'=>round((float)$row['lat'],3),'lon'=>round((float)$row['lon'],3)];
+    }
+    usort($out,static fn($a,$b)=>$a['distance']<=>$b['distance']);
+    respond(200,['workers'=>array_slice($out,0,50)]);
+}
