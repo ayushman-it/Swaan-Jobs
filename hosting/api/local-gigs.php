@@ -98,10 +98,11 @@ function gigHandle(string $uid,string $method): never {
         $raw=file_get_contents('php://input',false,null,0,8193); $p=json_decode($raw,true);
         if(strlen($raw)>8192||!is_array($p)) respond(422,['error'=>'Invalid profile']);
         $clean=[];
-        foreach(['name'=>100,'city'=>100,'area'=>100,'phone'=>10,'category'=>40,'skills'=>300,'qualification'=>200,'experience'=>100,'about'=>1000,'workType'=>30] as $key=>$limit){
+        foreach(['name'=>100,'city'=>100,'area'=>100,'phone'=>10,'category'=>40,'skills'=>300,'qualification'=>200,'experience'=>100,'about'=>1000,'workType'=>30,'price'=>12,'priceUnit'=>20] as $key=>$limit){
             $v=$p[$key]??''; if(!is_string($v)||strlen($v)>$limit||!preg_match('//u',$v)) respond(422,['error'=>'Invalid '.$key]); $clean[$key]=trim($v);
         }
         if(!$clean['name']||!$clean['city']||!$clean['area']||!preg_match('/^[6-9][0-9]{9}$/D',$clean['phone'])||!in_array($clean['category'],GIG_CATEGORIES,true)||!in_array($clean['workType'],['Full-time','Part-time','Freelance','On-demand'],true)) respond(422,['error'=>'Complete required profile details']);
+        if($clean['price']!=='' && (!preg_match('/^[0-9]{1,6}$/D',$clean['price']) || (int)$clean['price']<1 || !in_array($clean['priceUnit'],['visit','hour','day','job'],true))) respond(422,['error'=>'Enter a valid starting price and unit']);
         $db->beginTransaction();
         $db->prepare("INSERT INTO local_gig_setup(owner,details) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET details=excluded.details,verification=CASE WHEN local_gig_setup.details=excluded.details THEN local_gig_setup.verification ELSE 'required' END")->execute([$uid,json_encode($clean,JSON_THROW_ON_ERROR)]);
         $db->prepare('UPDATE local_gig_profiles SET available=0,lat=NULL,lon=NULL WHERE owner=?')->execute([$uid]);
@@ -111,7 +112,7 @@ function gigHandle(string $uid,string $method): never {
         respond(200,['ok'=>true,'verification'=>$status]);
     }
     $category=$_GET['category']??'';
-    if (!in_array($category,GIG_CATEGORIES,true)) respond(422,['error'=>'Invalid category']);
+    if (!in_array($category,GIG_CATEGORIES,true) && !($method==='GET' && $category==='all')) respond(422,['error'=>'Invalid category']);
     if ($method==='POST') {
         if (explode(';',$_SERVER['CONTENT_TYPE']??'')[0]!=='application/json') respond(415,['error'=>'JSON required']);
         $raw=file_get_contents('php://input',false,null,0,4097);
@@ -141,13 +142,14 @@ function gigHandle(string $uid,string $method): never {
     if(!gigCoordinates($lat,$lon)||!in_array($radius,GIG_RADII,true)) respond(422,['error'=>'Invalid search location']);
     $city=$_GET['city']??''; $area=$_GET['area']??'';
     if(!is_string($city)||!is_string($area)||strlen($city)>100||strlen($area)>100) respond(422,['error'=>'Invalid area']);
-    $q=$db->prepare('SELECT g.*,m.name FROM local_gig_profiles g JOIN members m ON m.id=g.owner JOIN local_gig_setup v ON v.owner=g.owner AND v.verification=\'approved\' WHERE g.category=? AND g.owner<>? AND g.available=1 AND g.contact_consent=1 AND g.updated_at>=? AND (?=\'\' OR lower(g.city)=lower(?)) AND (?=\'\' OR lower(g.area)=lower(?))');
-    $q->execute([$category,$uid,$now-GIG_AVAILABILITY_TTL,$city,$city,$area,$area]);
+    $q=$db->prepare('SELECT g.*,m.name,v.details FROM local_gig_profiles g JOIN members m ON m.id=g.owner JOIN local_gig_setup v ON v.owner=g.owner AND v.verification=\'approved\' WHERE (?=\'all\' OR g.category=?) AND g.owner<>? AND g.available=1 AND g.contact_consent=1 AND g.updated_at>=? AND (?=\'\' OR lower(g.city)=lower(?)) AND (?=\'\' OR lower(g.area)=lower(?))');
+    $q->execute([$category,$category,$uid,$now-GIG_AVAILABILITY_TTL,$city,$city,$area,$area]);
     $out=[];
     foreach($q as $row){
         $d=gigDistance($lat,$lon,(float)$row['lat'],(float)$row['lon']);
         if($d>$radius) continue;
-        $out[]=['name'=>$row['name'],'area'=>$row['area'],'phone'=>$row['phone'],'distance'=>round($d,1),'lat'=>round((float)$row['lat'],3),'lon'=>round((float)$row['lon'],3)];
+        $details=json_decode($row['details'],true)?:[];
+        $out[]=['category'=>$row['category'],'price'=>$details['price']??'','priceUnit'=>$details['priceUnit']??'','about'=>$details['about']??'','skills'=>$details['skills']??'','experience'=>$details['experience']??'','name'=>$details['name']??$row['name'],'area'=>$row['area'],'phone'=>$row['phone'],'distance'=>round($d,1),'lat'=>round((float)$row['lat'],3),'lon'=>round((float)$row['lon'],3)];
     }
     usort($out,static fn($a,$b)=>$a['distance']<=>$b['distance']);
     respond(200,['workers'=>array_slice($out,0,50)]);
