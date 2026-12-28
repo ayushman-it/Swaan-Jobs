@@ -166,7 +166,7 @@ jobs:
           FTP_HOST="$(printf '%s' "$FTP_HOST" | sed 's|^ftps\?://||; s|/$||; s/^[[:space:]]*//; s/[[:space:]]*$//')"
           FTP_DIR="$(printf '%s' "$FTP_DIR" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
           case "$FTP_DIR" in
-            *waanjobs*)
+            waanjobs|waanjobs/|*/waanjobs|*/waanjobs/)
               echo "::error::HOSTINGER_FTP_DIR looks misspelled ('$FTP_DIR'). Set it to /public_html/swaanjobs/ in GitHub Repository Secrets."
               exit 1
               ;;
