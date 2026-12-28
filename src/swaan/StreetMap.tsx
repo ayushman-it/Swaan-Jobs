@@ -10,7 +10,7 @@ const places:Record<string,Point>={Hyderabad:{lat:17.385,lon:78.4867},Bilaspur:{
 export const centerOf=(city:string)=>places[city]||places.Hyderabad;
 const project=({lat,lon}:Point)=>({x:(lon+180)/360,y:(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2});
 const clamp=(v:number)=>Math.max(0.002,Math.min(.998,v));
-export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode}){
+export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar,professionalMode=false}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode;professionalMode?:boolean}){
   const origin=project(initial||centerOf(city));
   const [center,set]=useState(origin);
   const [z,zoom]=useState(onMove?13:14);
@@ -136,26 +136,27 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
         <Text numberOfLines={1} style={{fontSize:10,fontWeight:'700',color:'#D5F542'}}>{c.title} · {c.distanceKm} km</Text>
       </Pressable>;
     })}
+    {professionalMode&&initial&&(()=>{const p=project(initial);return <View pointerEvents="none" style={{position:'absolute',left:p.x*scale-left-7,top:p.y*scale-top-7,width:14,height:14,backgroundColor:'#287EEA',borderColor:'white',borderWidth:2}}/>;})()}
     {!!topBar&&!onMove&&<View style={{position:'absolute',left:12,right:66,top:12,zIndex:3}}>{topBar}</View>}
     {!!onMove&&<Text pointerEvents="none" style={{position:'absolute',top:'50%',left:'50%',fontSize:30,marginTop:-20,marginLeft:-13,color:'#142cc3'}}>⊕</Text>}
     <View style={{position:'absolute',right:12,top:12,gap:6,zIndex:3}}>
       {control('+','Zoom in',()=>zoom(Math.min(18,z+1)))}{control('−','Zoom out',()=>zoom(Math.max(4,z-1)))}
       {control('◎','Recenter',()=>{move(origin.x,origin.y);zoom(onMove?13:14);})}
-      {!onMove&&<Pressable accessibilityRole="button" accessibilityLabel="Filter jobs" onPress={()=>{setCustom(stored);type(filters.title);selectTitles(filters.choices);radius(filters.km);showSheet(true);}}
+      {!onMove&&!professionalMode&&<Pressable accessibilityRole="button" accessibilityLabel="Filter jobs" onPress={()=>{setCustom(stored);type(filters.title);selectTitles(filters.choices);radius(filters.km);showSheet(true);}}
         style={{width:44,height:44,gap:5,justifyContent:'center',alignItems:'center',backgroundColor:active?'#D5F542':'white',borderWidth:1,borderColor:'#E4E6DF'}}>
         {[22,15,7].map(w=><View key={w} style={{width:w,height:2,backgroundColor:'#151515'}}/>)}
       </Pressable>}
     </View>
     {failed&&<Text onPress={()=>{fail(false);reload(retry+1);}} style={{position:'absolute',left:12,top:onMove?10:102,backgroundColor:'white',padding:8}}>Map unavailable · Retry</Text>}
-    {!onMove&&job&&<View style={[s.card,s.row,{position:'absolute',bottom:104,left:12,right:12,maxWidth:290,padding:5,paddingLeft:9,zIndex:3}]}>
+    {!onMove&&!professionalMode&&job&&<View style={[s.card,s.row,{position:'absolute',bottom:104,left:12,right:12,maxWidth:290,padding:5,paddingLeft:9,zIndex:3}]}>
       <Pressable accessibilityRole="button" accessibilityLabel={'Open '+job.title} style={{flex:1,gap:3}} onPress={()=>open?.(job.id)}>
         <Text numberOfLines={1} style={{fontWeight:'700',fontSize:13}}>{job.title}</Text>
         <Text numberOfLines={1} style={{fontSize:12,color:'#555'}}>{compactPay(job.pay)} · {job.company}</Text>
       </Pressable>
       {jobs.length>1&&control('›','Next job',()=>{const i=(selected+1)%jobs.length;pick(i);const p=jobs[i];if(p.lat!=null&&p.lon!=null)set(project({lat:p.lat,lon:p.lon}));})}
     </View>}
-    {!onMove&&!job&&<Text style={{position:'absolute',bottom:106,left:12,backgroundColor:'white',padding:10}}>{active?'No matches · Adjust filters':'No jobs in '+city}</Text>}
-    {!onMove&&<Panel open={sheet} close={()=>showSheet(false)}>
+    {!onMove&&!professionalMode&&!job&&<Text style={{position:'absolute',bottom:106,left:12,backgroundColor:'white',padding:10}}>{active?'No matches · Adjust filters':'No jobs in '+city}</Text>}
+    {!onMove&&!professionalMode&&<Panel open={sheet} close={()=>showSheet(false)}>
           <View style={[s.row,{paddingLeft:16,paddingRight:6,minHeight:54,borderBottomWidth:1,borderColor:'#e6e6e6'}]}>
             <Text accessibilityRole="header" style={{fontSize:17,fontWeight:'700',flex:1}}>Filter jobs</Text>
             <Pressable accessibilityRole="button" onPress={()=>{type('');selectTitles([]);radius(0);}} style={{minHeight:44,justifyContent:'center',paddingHorizontal:6}}>
@@ -216,6 +217,6 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
           </View>
     </Panel>}
     <Text accessibilityRole="link" onPress={()=>Linking.openURL('https://www.openstreetmap.org/copyright')}
-      style={{position:'absolute',bottom:onMove?0:76,right:0,padding:5,fontSize:11,backgroundColor:'white'}}>© OpenStreetMap contributors</Text>
+      style={{position:'absolute',bottom:onMove||professionalMode?0:76,right:0,padding:5,fontSize:11,backgroundColor:'white'}}>© OpenStreetMap contributors</Text>
   </View>;
 }
