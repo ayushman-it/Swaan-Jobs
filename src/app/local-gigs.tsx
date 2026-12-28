@@ -1,54 +1,61 @@
 import {useState,useEffect,useRef} from 'react';
-import {Text,View,ScrollView,TextInput,Pressable,Linking,Platform} from 'react-native';
+import {Text,View,ScrollView,TextInput,Pressable,Linking,Platform,StyleSheet} from 'react-native';
 import {router} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {Image} from 'expo-image';
 import {StreetMap} from '@/swaan/StreetMap';
 import {api,useSession} from '@/swaan/session';
-import {s,Button} from '@/swaan/ui';
+import {s,Button,Logo} from '@/swaan/ui';
 type Point={lat:number;lon:number};
 type Worker=Point & {name:string;area:string;phone:string;distance:number};
+type Page='home'|'list'|'map'|'detail'|'join'|'info'|'service'|'consent'|'dashboard';
 const categories=['electrician','plumber','driver','carpenter'];
+const paths=['M13 2L4 14h7l-1 8 10-12h-7z','M14 6l4-4 4 4-4 4-3-1-9 11-4-4 11-9z','M3 15V9l3-5h12l3 5v6H3zM5 15v4m14-4v4M3 10h18','M3 6l5-4 8 6-3 3-3-2-6 13-4-2 7-13z'];
+const title=(v:string)=>v.charAt(0).toUpperCase()+v.slice(1);
+function Glyph({index}:{index:number}){return <Image style={{width:28,height:28}} source={{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.6" stroke-linejoin="round"><path d="'+paths[index]+'"/></svg>')}}/>}
 export default function LocalGigs(){
  const {signedIn}=useSession();
- const [category,setCategory]=useState(categories[0]),[city,setCity]=useState(''),[area,setArea]=useState(''),[phone,setPhone]=useState('');
- const [point,setPoint]=useState<Point|null>(null),[radius,setRadius]=useState(5),[workers,setWorkers]=useState<Worker[]>([]),[message,setMessage]=useState(''),[online,setOnline]=useState(false),[consent,setConsent]=useState(false);
- const active=useRef(false);
- const [mode,setMode]=useState<'find'|'offer'>('find'),[view,setView]=useState<'list'|'map'>('list');
+ const [page,setPage]=useState<Page>('home'),[category,setCategory]=useState(categories[0]),[city,setCity]=useState(''),[area,setArea]=useState(''),[phone,setPhone]=useState(''),[query,setQuery]=useState('');
+ const [point,setPoint]=useState<Point|null>(null),[radius,setRadius]=useState(5),[workers,setWorkers]=useState<Worker[]>([]),[selected,setSelected]=useState<Worker|null>(null),[message,setMessage]=useState(''),[online,setOnline]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[searched,setSearched]=useState(false);
+ const seq=useRef(0),pending=useRef(false);
  async function request(cat:string,params:Record<string,string>,body?:object){
   const q=new URLSearchParams({gigs:'1',category:cat,...params});
   const res=await fetch(api+'?'+q.toString(),{credentials:'include',method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Swaan-Preview':'1'},body:body?JSON.stringify(body):undefined});
   const data=await res.json();if(!res.ok)throw new Error(data.error||'Request failed');return data;
  }
- function locate(){
-  if(Platform.OS!=='web'||!navigator.geolocation){setMessage('GPS is available on the web app.');return;}
-  navigator.geolocation.getCurrentPosition(p=>{setPoint({lat:p.coords.latitude,lon:p.coords.longitude});setMessage('Location ready');},()=>setMessage('Allow location access and retry.'),{enableHighAccuracy:true,timeout:15000});
+ function go(p:Page){seq.current++;setBusy(false);setMessage('');setPage(p);}
+ function locate():Promise<Point>{return new Promise((resolve,reject)=>{
+  if(Platform.OS!=='web'||!navigator.geolocation){reject(new Error('Location is available in the web app.'));return;}
+  navigator.geolocation.getCurrentPosition(p=>{const v={lat:p.coords.latitude,lon:p.coords.longitude};setPoint(v);resolve(v);},()=>reject(new Error('Allow location access and retry.')),{enableHighAccuracy:true,timeout:15000});
+ });}
+ async function search(cat=category,km=radius){
+  const id=++seq.current;setBusy(true);setMessage('');setWorkers([]);setSelected(null);setSearched(false);
+  try{const p=point||await locate();const data=await request(cat,{city:city.trim(),area:area.trim(),lat:String(p.lat),lon:String(p.lon),radius:String(km)});if(id===seq.current){setWorkers(data.workers);setSearched(true);}}catch(e){if(id===seq.current)setMessage(String(e));}finally{if(id===seq.current)setBusy(false);}
  }
- async function search(){
-  if(!point)return setMessage('Use GPS first.');
-  try{const data=await request(category,{city,area,lat:String(point.lat),lon:String(point.lon),radius:String(radius)});setWorkers(data.workers);setMessage(data.workers.length?'':'No available workers found.');}catch(e){setMessage(String(e));}
+ async function availability(next:boolean,quiet=false){
+  if(pending.current)return;pending.current=true;if(!quiet)setBusy(true);
+  try{if(next&&(!consent||!city.trim()||!area.trim()||!/^[6-9][0-9]{9}$/.test(phone)))throw new Error('Enter city, area, valid mobile number and consent.');
+   const p=next?(point||await locate()):null;
+   await request(category,{},next?{online:true,consent,city,area,phone,...p}:{online:false});setOnline(next);if(!quiet)setMessage(next?'You are visible to nearby customers.':'You are offline.');
+  }catch(e){setOnline(false);setMessage(String(e));}finally{pending.current=false;if(!quiet)setBusy(false);}
  }
- async function availability(next:boolean){
-  if(next&&(!point||!consent))return setMessage('GPS and sharing consent required.');
-  try{await request(category,{},next?{online:true,consent,city,area,phone,...point}:{online:false});active.current=next;setOnline(next);setMessage(next?'Available now':'Offline');}catch(e){setMessage(String(e));}
- }
- useEffect(()=>{if(!online)return;const t=setInterval(()=>{if(active.current)void availability(true);},60000);return()=>clearInterval(t);},[online,category,city,area,phone,point,consent]);
- if(!signedIn)return <SafeAreaView><Button label="Sign in" onPress={()=>router.replace('/')} /></SafeAreaView>;
- return <SafeAreaView style={{flex:1,backgroundColor:'#F5F6F1'}}><ScrollView contentContainerStyle={{padding:16,gap:12,maxWidth:620,width:'100%',alignSelf:'center'}}>
- <View style={{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:"white",padding:12}}><Pressable accessibilityLabel="Back" onPress={()=>router.back()}><Text style={{fontSize:26}}>‹</Text></Pressable><Text style={s.title}>Nearby Services</Text></View>
- <Text style={{color:"#595959"}}>Find local professionals for your everyday needs</Text>
- <View style={{flexDirection:"row",gap:8}}>{(["find","offer"] as const).map(m=><Pressable key={m} onPress={()=>setMode(m)} style={{flex:1,padding:14,backgroundColor:mode===m?"#D5F542":"white",borderWidth:1,borderColor:"#E4E6DF"}}><Text style={{fontWeight:"700",textAlign:"center"}}>{m==="find"?"Find a service":"Offer a service"}</Text></Pressable>)}</View>
- <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{categories.map(c=><Pressable key={c} disabled={online} onPress={()=>{setCategory(c);setWorkers([]);}} style={{padding:16,width:'47%',borderWidth:1,borderColor:'#E4E6DF',backgroundColor:c===category?'#D5F542':'white'}}><Text style={{fontWeight:"700",textTransform:"capitalize"}}>{c}</Text></Pressable>)}</View>
- <TextInput style={s.input} placeholder="City" value={city} editable={!online} onChangeText={setCity}/><TextInput style={s.input} placeholder="Area" value={area} editable={!online} onChangeText={setArea}/>
- <Button label="Use current GPS location" onPress={locate}/>
- {mode==="find"&&<><Text style={{fontWeight:"700"}}>Search radius</Text><View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{[1,3,5,10,25].map(k=><Pressable key={k} onPress={()=>setRadius(k)} style={{padding:10,backgroundColor:k===radius?'#D5F542':'white'}}><Text>{k} km</Text></Pressable>)}</View>
- <Button primary label="Find available workers" onPress={()=>void search()}/>
- <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}><Text style={{fontWeight:"700"}}>{workers.length} available nearby</Text><Pressable onPress={()=>setView(view==="list"?"map":"list")}><Text style={{fontWeight:"700"}}>{view==="list"?"View map →":"View list →"}</Text></Pressable></View>
- {view==="map"&&point&&<View style={{height:300}}><StreetMap key={point.lat+":"+point.lon+":"+workers.length} city={city} initial={point} jobs={workers.map((w,i)=>({id:i+1,title:w.name,company:w.area,pay:w.distance+" km",lat:w.lat,lon:w.lon}))} open={id=>{const w=workers[id-1];if(w)setMessage(w.name+" · "+w.distance+" km · "+w.area);}}/></View>}
- {workers.map((w,i)=><View key={i} style={{backgroundColor:'white',padding:12,gap:8}}><Text style={s.title}>{w.name}</Text><Text>{w.area} · {w.distance} km</Text><Button label="Call" onPress={()=>void Linking.openURL('tel:+91'+w.phone)}/><Button label="View on map" onPress={()=>void Linking.openURL('https://www.openstreetmap.org/?mlat='+w.lat+'&mlon='+w.lon+'#map=15/'+w.lat+'/'+w.lon)}/></View>)}
- </>}
- {mode==="offer"&&<><Text style={s.title}>Offer your service</Text><TextInput style={s.input} placeholder="10-digit mobile number" keyboardType="phone-pad" value={phone} editable={!online} onChangeText={setPhone}/>
- <Pressable disabled={online} onPress={()=>setConsent(!consent)}><Text>{consent?'☑':'☐'} Share phone and approximate location with nearby signed-in users while online.</Text></Pressable>
- <Button label={online?'Go offline':'Go online'} onPress={()=>void availability(!online)}/></>}
- <Text accessibilityLiveRegion="polite">{message}</Text>
+ useEffect(()=>{if(!online)return;const t=setInterval(()=>void availability(true,true),60000);return()=>clearInterval(t);},[online,category,city,area,phone,point,consent]);
+ function call(w:Worker){void Linking.openURL('tel:+91'+w.phone).catch(()=>setMessage('Calling is not available on this device.'));}
+ function back(){if(page==='home'){router.back();return;}go(({list:'home',map:'list',detail:'list',join:'home',info:'join',service:'info',consent:'service',dashboard:'home'} as const)[page]);}
+ function choose(cat:string){setCategory(cat);go('list');void search(cat);}
+ const heading=page==='home'?'Nearby Services':page==='list'?title(category):page==='map'?'Nearby '+title(category)+'s':page==='detail'?'Professional Details':page==='join'?'Join as Service Provider':page==='dashboard'?'My Services':'Register as Service Provider';
+ const step=page==='info'?1:page==='service'?2:3;
+ const workerCard=(w:Worker,i:number)=><View key={i} style={g.worker}><Pressable style={[s.row,{flex:1}]} onPress={()=>{setSelected(w);go('detail');}}><View style={g.avatar}><Text style={s.section}>{w.name.slice(0,1).toUpperCase()}</Text></View><View style={{flex:1}}><Text style={s.section}>{w.name}</Text><Text style={s.muted}>{title(category)} · {w.distance} km</Text><Text style={{fontSize:12,color:'#387300'}}>Available when listed</Text></View></Pressable><Button primary label="Call" onPress={()=>call(w)}/></View>;
+ if(!signedIn)return <SafeAreaView><Button label="Sign in" onPress={()=>router.replace('/')}/></SafeAreaView>;
+ return <SafeAreaView style={{flex:1,backgroundColor:'white'}}><View style={g.header}><Logo size={116}/><Text style={s.muted}>{city||'Your location'}</Text></View><View style={g.heading}><Pressable accessibilityLabel="Back" onPress={back} style={{padding:8}}><Text style={{fontSize:24}}>‹</Text></Pressable><Text style={[s.section,{flex:1,fontSize:18}]}>{heading}</Text></View>
+ <ScrollView contentContainerStyle={g.content} keyboardShouldPersistTaps="handled">
+ {page==='home'&&<><Text style={s.muted}>Find local professionals for your everyday needs</Text><TextInput style={s.input} placeholder="Search for a service" value={query} onChangeText={setQuery}/><View style={g.grid}>{categories.filter(c=>c.includes(query.trim().toLowerCase())).map(c=><Pressable accessibilityRole="button" key={c} style={g.tile} onPress={()=>choose(c)}><Glyph index={categories.indexOf(c)}/><Text style={{fontWeight:'600',fontSize:12}}>{title(c)}</Text></Pressable>)}</View>{!categories.some(c=>c.includes(query.trim().toLowerCase()))&&<Text style={s.muted}>No matching service.</Text>}<View style={g.highlight}><Text style={s.section}>Local professionals</Text><Text style={s.muted}>Discover available services near your location.</Text></View><Text style={s.section}>Offer your service</Text><Button primary label={online?'My services · Online':'Join as service provider'} onPress={()=>go(online?'dashboard':'join')}/></>}
+ {(page==='list'||page==='map')&&<><View style={s.row}><Text style={[s.section,{flex:1}]}>Near {city||'your location'}</Text><Button label={page==='list'?'Map':'List'} onPress={()=>setPage(page==='list'?'map':'list')}/></View><TextInput style={s.input} placeholder="City (optional)" value={city} editable={!online} onChangeText={setCity}/><TextInput style={s.input} placeholder="Area (optional)" value={area} editable={!online} onChangeText={setArea}/><View style={g.grid}>{[1,3,5,10,25].map(k=><Pressable key={k} onPress={()=>{setRadius(k);void search(category,k);}} style={[g.chip,{backgroundColor:k===radius?'#D5F542':'white'}]}><Text>{k} km</Text></Pressable>)}</View><Button primary label={busy?'Searching…':'Refresh nearby results'} onPress={()=>{if(!busy)void search();}}/>{searched&&<Text style={s.muted}>{workers.length} professionals found · nearest first</Text>}{page==='map'&&point&&<View style={{height:360}}><StreetMap key={JSON.stringify([point,workers])} city={city} initial={point} jobs={workers.map((w,i)=>({id:i+1,title:w.name,company:w.area,pay:w.distance+' km',lat:w.lat,lon:w.lon}))} open={id=>setSelected(workers[id-1]||null)}/></View>}{page==='map'&&selected?workerCard(selected,0):page==='list'&&workers.map(workerCard)}{searched&&!workers.length&&<Text style={s.muted}>No available professionals. Try a larger radius or check again later.</Text>}</>}
+ {page==='detail'&&selected&&<><View style={g.worker}><View style={g.avatar}><Text style={s.title}>{selected.name.slice(0,1)}</Text></View><View style={{flex:1}}><Text style={s.title}>{selected.name}</Text><Text style={s.muted}>{title(category)} · {selected.area}</Text></View><View style={g.highlight}><Text style={s.section}>{selected.distance} km</Text></View></View><Text style={s.section}>Service details</Text><Text style={s.muted}>Availability and distance were reported at the time of your search. Confirm price and timing directly.</Text><Button primary label="Call now" onPress={()=>call(selected)}/><Button label="View approximate location" onPress={()=>void Linking.openURL('https://www.openstreetmap.org/?mlat='+selected.lat+'&mlon='+selected.lon+'#map=15/'+selected.lat+'/'+selected.lon)}/></>}
+ {page==='join'&&<><View style={[g.highlight,{alignItems:'center',padding:30}]}><Glyph index={3}/><Text style={[s.title,{textAlign:'center'}]}>Offer your service on Swaan Jobs</Text><Text style={s.muted}>Get local customers and flexible work.</Text></View>{['Find nearby customers','Control your availability','Connect directly by phone'].map(v=><View key={v} style={g.worker}><Text style={s.section}>{v}</Text></View>)}<Button primary label="Register now" onPress={()=>go('info')}/></>}
+ {(['info','service','consent'] as Page[]).includes(page)&&<><View style={g.grid}>{['Basic info','Service','Consent'].map((v,i)=><View key={v} style={{flex:1,alignItems:'center',gap:5}}><View style={[g.chip,{backgroundColor:i<step?'#D5F542':'#eee'}]}><Text>{i+1}</Text></View><Text>{v}</Text></View>)}</View>{page==='info'&&<><Text style={s.section}>Mobile number</Text><TextInput style={s.input} keyboardType="phone-pad" maxLength={10} placeholder="10-digit mobile number" value={phone} onChangeText={setPhone}/><Text style={s.section}>City / area</Text><TextInput style={s.input} placeholder="City" value={city} onChangeText={setCity}/><TextInput style={s.input} placeholder="Area" value={area} onChangeText={setArea}/><Button primary label="Continue" onPress={()=>{if(!/^[6-9][0-9]{9}$/.test(phone)||!city.trim()||!area.trim())setMessage('Enter valid mobile number, city and area.');else go('service');}}/></>}{page==='service'&&<><Text style={s.section}>Select your service</Text>{categories.map((c,i)=><Pressable key={c} onPress={()=>setCategory(c)} style={g.worker}><Glyph index={i}/><Text style={{flex:1}}>{title(c)}</Text><Text>{category===c?'●':'○'}</Text></Pressable>)}<Button primary label="Continue" onPress={()=>go('consent')}/></>}{page==='consent'&&<><Text style={s.section}>Location and contact consent</Text><Text style={s.muted}>Your mobile number and approximate location are shared with nearby signed-in customers while you are online. Identity verification is not yet available.</Text><Pressable accessibilityRole="checkbox" accessibilityState={{checked:consent}} onPress={()=>setConsent(!consent)} style={g.worker}><Text>{consent?'☑':'☐'}</Text><Text style={{flex:1}}>I agree to share my contact and approximate location while online.</Text></Pressable><Button primary label="Continue to my services" onPress={()=>consent?go('dashboard'):setMessage('Consent is required.')}/></>}</>}
+ {page==='dashboard'&&<><View style={g.worker}><Glyph index={categories.indexOf(category)}/><View><Text style={s.section}>{title(category)}</Text><Text style={s.muted}>{city} · {area}</Text></View></View><View style={g.highlight}><Text style={s.section}>{online?'You are online':'You are offline'}</Text><Text style={s.muted}>Keep this page open to remain available.</Text><Button primary label={busy?'Please wait…':online?'Go offline':'Go online'} onPress={()=>{if(!busy)void availability(!online);}}/></View>{!online&&<Button label="Edit service profile" onPress={()=>go('info')}/>}</>}
+ {!!message&&<Text accessibilityLiveRegion="polite" style={s.muted}>{message}</Text>}
  </ScrollView></SafeAreaView>;
 }
+const g=StyleSheet.create({header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:16,borderBottomWidth:1,borderColor:'#E4E6DF'},heading:{flexDirection:'row',alignItems:'center',paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'},content:{padding:16,gap:14,maxWidth:620,width:'100%',alignSelf:'center'},grid:{flexDirection:'row',flexWrap:'wrap',gap:6},tile:{flexBasis:'23%',flexGrow:1,minHeight:84,borderWidth:1,borderColor:'#E4E6DF',borderRadius:5,alignItems:'center',justifyContent:'center',gap:8},highlight:{backgroundColor:'#F0F8D3',padding:14,gap:8,borderRadius:6},chip:{paddingHorizontal:12,paddingVertical:8,borderWidth:1,borderColor:'#E4E6DF',borderRadius:20},worker:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,borderBottomWidth:1,borderColor:'#E4E6DF'},avatar:{width:44,height:44,borderRadius:22,backgroundColor:'#F0F2EB',alignItems:'center',justifyContent:'center'}});
