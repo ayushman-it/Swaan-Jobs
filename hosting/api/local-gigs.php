@@ -42,6 +42,53 @@ function gigHandle(string $uid,string $method): never {
     $db->prepare('DELETE FROM local_gig_profiles WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)')->execute();
     $db->exec("CREATE TABLE IF NOT EXISTS local_gig_setup (owner TEXT PRIMARY KEY, details TEXT NOT NULL, verification TEXT NOT NULL DEFAULT 'required')");
     $db->exec('DELETE FROM local_gig_setup WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)');
+    $db->exec("CREATE TABLE IF NOT EXISTS local_gig_proofs (owner TEXT PRIMARY KEY, revision TEXT NOT NULL, mime TEXT NOT NULL, sealed BLOB NOT NULL, submitted INTEGER NOT NULL)");
+    $db->exec('DELETE FROM local_gig_proofs WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)');
+    if (isset($_GET['proof']) || isset($_GET['review'])) {
+        $key=base64_decode((string)getenv('SWAAN_GIG_PROOF_KEY'),true);
+        $reviewers=array_filter(array_map('trim',explode(',',(string)getenv('SWAAN_GIG_REVIEWERS'))));
+        if (!function_exists('sodium_crypto_secretbox') || !is_string($key) || strlen($key)!==32 || !$reviewers) respond(503,['error'=>'Secure verification is not configured yet']);
+        if (isset($_GET['review'])) {
+            if(!in_array($uid,$reviewers,true)) respond(403,['error'=>'Reviewer access required']);
+            $target=$_GET['owner']??'';
+            if($method==='GET' && $target===''){
+                $rows=$db->query("SELECT p.owner,p.revision,p.submitted,s.details FROM local_gig_proofs p JOIN local_gig_setup s ON s.owner=p.owner WHERE s.verification='pending' ORDER BY p.submitted LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+                respond(200,['pending'=>$rows]);
+            }
+            if(!is_string($target)||$target===$uid) respond(403,['error'=>'Invalid review target']);
+            $q=$db->prepare("SELECT p.* FROM local_gig_proofs p JOIN local_gig_setup s ON s.owner=p.owner WHERE p.owner=? AND s.verification='pending'");
+            $q->execute([$target]);$proof=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$proof) respond(404,['error'=>'Pending proof not found']);
+            if($method==='GET'){
+                $blob=$proof['sealed'];$nonce=substr($blob,0,24);
+                $plain=sodium_crypto_secretbox_open(substr($blob,24),$nonce,$key);
+                if($plain===false) respond(503,['error'=>'Proof unavailable']);
+                header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="identity-proof"');echo $plain;exit;
+            }
+            if($method!=='POST') respond(405,['error'=>'Method not allowed']);
+            $p=json_decode(file_get_contents('php://input',false,null,0,2048),true);
+            if(!is_array($p)||!in_array($p['decision']??null,['approved','rejected'],true)||($p['revision']??null)!==$proof['revision']) respond(422,['error'=>'Invalid review decision']);
+            $db->exec('BEGIN IMMEDIATE');
+            $q=$db->prepare("UPDATE local_gig_setup SET verification=? WHERE owner=? AND verification='pending' AND EXISTS(SELECT 1 FROM local_gig_proofs WHERE owner=? AND revision=?)");
+            $q->execute([$p['decision'],$target,$target,$proof['revision']]);
+            if(!$q->rowCount()){$db->exec('ROLLBACK');respond(409,['error'=>'Proof changed; reload']);}
+            $db->prepare('DELETE FROM local_gig_proofs WHERE owner=?')->execute([$target]);
+            $db->exec('COMMIT');respond(200,['ok'=>true]);
+        }
+        if($method!=='POST') respond(405,['error'=>'Method not allowed']);
+        $file=$_FILES['proof']??null;
+        if(!$file||$file['error']!==UPLOAD_ERR_OK||$file['size']<1||$file['size']>5*1024*1024||!is_uploaded_file($file['tmp_name'])) respond(422,['error'=>'Choose a JPG, PNG or PDF up to 5 MB']);
+        $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        if(!in_array($mime,['image/jpeg','image/png','application/pdf'],true)) respond(415,['error'=>'Unsupported document']);
+        $plain=file_get_contents($file['tmp_name']);if($plain===false) respond(422,['error'=>'Unreadable document']);
+        $nonce=random_bytes(24);$sealed=$nonce.sodium_crypto_secretbox($plain,$nonce,$key);
+        $db->exec('BEGIN IMMEDIATE');
+        $q=$db->prepare("UPDATE local_gig_setup SET verification='pending' WHERE owner=? AND verification IN ('required','rejected','pending')");
+        $q->execute([$uid]);if(!$q->rowCount()){$db->exec('ROLLBACK');respond(409,['error'=>'Save your profile first']);}
+        $q=$db->prepare('INSERT OR REPLACE INTO local_gig_proofs VALUES(?,?,?,?,?)');
+        $q->bindValue(1,$uid);$q->bindValue(2,bin2hex(random_bytes(16)));$q->bindValue(3,$mime);$q->bindValue(4,$sealed,PDO::PARAM_LOB);$q->bindValue(5,time(),PDO::PARAM_INT);$q->execute();
+        $db->exec('COMMIT');respond(200,['verification'=>'pending']);
+    }
     if (isset($_GET['profile'])) {
         $q=$db->prepare('SELECT details,verification FROM local_gig_setup WHERE owner=?');
         $q->execute([$uid]); $row=$q->fetch(PDO::FETCH_ASSOC);
@@ -58,8 +105,10 @@ function gigHandle(string $uid,string $method): never {
         $db->beginTransaction();
         $db->prepare("INSERT INTO local_gig_setup(owner,details) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET details=excluded.details,verification=CASE WHEN local_gig_setup.details=excluded.details THEN local_gig_setup.verification ELSE 'required' END")->execute([$uid,json_encode($clean,JSON_THROW_ON_ERROR)]);
         $db->prepare('UPDATE local_gig_profiles SET available=0,lat=NULL,lon=NULL WHERE owner=?')->execute([$uid]);
+        $db->prepare("DELETE FROM local_gig_proofs WHERE owner=? AND EXISTS(SELECT 1 FROM local_gig_setup WHERE owner=? AND verification='required')")->execute([$uid,$uid]);
+        $q=$db->prepare('SELECT verification FROM local_gig_setup WHERE owner=?');$q->execute([$uid]);$status=$q->fetchColumn();
         $db->commit();
-        respond(200,['ok'=>true,'verification'=>'required']);
+        respond(200,['ok'=>true,'verification'=>$status]);
     }
     $category=$_GET['category']??'';
     if (!in_array($category,GIG_CATEGORIES,true)) respond(422,['error'=>'Invalid category']);
