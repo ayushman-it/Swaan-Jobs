@@ -247,6 +247,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
             {<Pressable accessibilityLabel="Swaan Jobs" accessibilityRole="link" onPress={()=>go(auth?'welcome':'home')}><Logo size={width<360?88:width<400?96:116}/></Pressable>}
             <View style={{flex:1}}/>
             {!isExplore&&(intro||base==='radar'||(member&&base.startsWith('explore-')))&&<LocationPicker/>}
+            {member&&intro&&<Pressable accessibilityRole="button" accessibilityLabel="Nearby Services" onPress={()=>router.push('/local-gigs')} style={{padding:6}}><Text style={{fontSize:12,fontWeight:'700'}}>Nearby</Text></Pressable>}
             {!auth&&!directory&&base!=='alerts'&&<Pressable accessibilityRole="button" accessibilityLabel={unreadCount?unreadCount+" unread notifications":"Notifications"} onPress={()=>go('alerts')}
               style={{width:isExplore?32:40,height:44,alignItems:'center',justifyContent:'center'}}>
               <Image source={require('../../assets/swaan/dd2cc579b6377bce.svg')} style={{width:24,height:24}}/>
