@@ -59,6 +59,16 @@ if ($method === 'POST') {
     if(!is_array($input))respond(422,['error'=>'Invalid request']);
     $op=$input['action']??'';
     $code=is_string($input['code']??null)?$input['code']:'';
+    if($op==='change-password'){
+        $cur=is_string($input['currentPassword']??null)?$input['currentPassword']:'';
+        $next=is_string($input['newPassword']??null)?$input['newPassword']:'';
+        changeAccountPassword((string)($_SESSION['user']??''),$cur,$next);
+    }
+    if($op==='delete-account'){
+        $pass=is_string($input['password']??null)?$input['password']:'';
+        $confirm=is_string($input['confirm']??null)?$input['confirm']:'';
+        deleteAccountData((string)($_SESSION['user']??''),$pass,$confirm);
+    }
     if($op==='google'){
         db()->exec('CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL)');
         $id=googleLogin($code);

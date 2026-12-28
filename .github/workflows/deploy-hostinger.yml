@@ -165,6 +165,12 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           FTP_HOST="$(printf '%s' "$FTP_HOST" | sed 's|^ftps\?://||; s|/$||; s/^[[:space:]]*//; s/[[:space:]]*$//')"
           FTP_DIR="$(printf '%s' "$FTP_DIR" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          case "$FTP_DIR" in
+            *waanjobs*)
+              echo "::error::HOSTINGER_FTP_DIR looks misspelled ('$FTP_DIR'). Set it to /public_html/swaanjobs/ in GitHub Repository Secrets."
+              exit 1
+              ;;
+          esac
           lftp --env-password -u "$FTP_USER" -p 21 "ftp://$FTP_HOST" <<LFTP_EOF
           set cmd:fail-exit yes
           set ftp:passive-mode yes

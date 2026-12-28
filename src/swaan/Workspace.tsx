@@ -21,7 +21,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {useFocusEffect} from 'expo-router';
 import {CertificateList,CertificatesEditor,parseCertificates,Setting,FileChoice,MoreFields,complete,readDetails,generate} from './ProfileTools';
 import {Linking,AppState,Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
-import {api,initial,useSession} from './session';
+import {api,changePassword,deleteAccount,initial,useSession} from './session';
 import {ShareApp,PremiumDetails,Button,s,type Go} from './ui';
 
 type Entry={extra?:string;active?:number;archived?:number;radar?:number;boostUntil?:number;contactPhone?:string;whatsapp?:string;hrNote?:string;headline?:string;certificates?:string;achievements?:string;resumePublic?:number;individual?:number;visible?:number;projects?:string;availability?:string;lat?:number;lon?:number;category?:string;status?:string;pay?:string;schedule?:string;experience?:string;skills?:string;saved?:number;id:number;owner:string;kind:string;title:string;detail:string;city:string;photo:number;resume:number;applied:number};
@@ -54,7 +54,7 @@ function Photo({id,version}:{id:number;version:number}){
 export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:string;go:Go;listing?:string;headerSearch?:string;onSearch?:(v:string)=>void}){
   const aliases:Record<string,string>={'candidates':'search','candidate':'candidate-public','withdraw-application':'applications','withdrawn':'applications','notifications-read':'alerts',applicants:'listings','manage-vacancy':'listings','application-details':'applications','saved-confirmation':'saved-jobs','company-public':'candidate-public','expert-public':'candidate-public','explore-categories':'home','explore-all-jobs':'search','profile-preferences':'profile','select-profile':'my-job-profiles','edit-skill-listing':'my-skill-listings','create-skill-listing':'my-skill-listings','vacancy':'listings','settings':'profile','global-settings':'profile'};
   const base=Object.hasOwn(aliases,route)?aliases[route]:route;
-  const {notify,update,demo,member,accountId}=useSession();
+  const {notify,update,demo,member,accountId,clearSession}=useSession();
   const [remote,set]=useState<Board>();
   const data:Board|undefined=member?(remote?.me===accountId?remote:undefined):{canMessage:false,companies:{},events:[],me:'demo',people:[],messages:[],applications:[],courses:0,
     entries:Object.entries(demo.forms).filter(([k])=>k.startsWith('portfolio-')).map(([k,f])=>({
@@ -96,6 +96,9 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     void request('visit',profile.profileId,{}).catch(()=>{viewed.current='';});
   },[member,base,listing,data]);
   const [contacts,setContacts]=useState<{publicEmail:string;businessEmail:string}>();
+  const [accountModal,setAccountModal]=useState<'password'|'delete'|null>(null);
+  const [pwForm,setPwForm]=useState({current:'',next:'',confirm:'',show:false,busy:false,error:''});
+  const [delForm,setDelForm]=useState({password:'',confirm:'',busy:false,error:''});
 
   const [boostTarget,setBoostTarget]=useState<Entry>();
   const [gate,setGate]=useState('');
@@ -551,7 +554,80 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
           </View>)}
         </View>
       </View>)}
-      <Text style={s.section}>Account</Text>{link('Notifications','alerts')}<ShareApp/><Button label="Sign out" onPress={()=>update(initial)}/>
+      <Text style={s.section}>Account</Text>
+      <View style={{backgroundColor:'white',paddingHorizontal:14}}>
+        <Pressable accessibilityRole="button" onPress={()=>go('alerts')} style={[s.row,{minHeight:48,paddingVertical:10,borderColor:'#E4E6DF'}]}>
+          <Text style={{flex:1,fontSize:15,fontWeight:'500'}}>Notifications</Text><Text style={s.muted}>›</Text>
+        </Pressable>
+        {member&&<Pressable accessibilityRole="button" onPress={()=>{setPwForm({current:'',next:'',confirm:'',show:false,busy:false,error:''});setAccountModal('password');}}
+          style={[s.row,{minHeight:48,paddingVertical:10,borderTopWidth:1,borderColor:'#E4E6DF'}]}>
+          <Text style={{flex:1,fontSize:15,fontWeight:'500'}}>Change password</Text><Text style={s.muted}>›</Text>
+        </Pressable>}
+        {member&&<Pressable accessibilityRole="button" onPress={()=>{setDelForm({password:'',confirm:'',busy:false,error:''});setAccountModal('delete');}}
+          style={[s.row,{minHeight:48,paddingVertical:10,borderTopWidth:1,borderColor:'#E4E6DF'}]}>
+          <Text style={{flex:1,fontSize:15,fontWeight:'500',color:'#A32424'}}>Delete account</Text><Text style={{color:'#A32424'}}>›</Text>
+        </Pressable>}
+      </View>
+      <ShareApp/><Button label="Sign out" onPress={()=>update(initial)}/>
+      <Panel open={accountModal==='password'} close={()=>{if(!pwForm.busy)setAccountModal(null);}}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
+          <View style={[s.row,{justifyContent:'space-between'}]}>
+            <Text accessibilityRole="header" style={s.title}>Change password</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={()=>{if(!pwForm.busy)setAccountModal(null);}} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:24}}>×</Text></Pressable>
+          </View>
+          <Text style={s.muted}>Other signed-in devices will be logged out after updating your password.</Text>
+          <TextInput style={s.input} accessibilityLabel="Current password" placeholder="Current password" placeholderTextColor="#666" autoCapitalize="none" autoCorrect={false} secureTextEntry={!pwForm.show} value={pwForm.current} onChangeText={v=>setPwForm({...pwForm,current:v,error:''})}/>
+          <TextInput style={s.input} accessibilityLabel="New password" placeholder="New password (min 10 characters)" placeholderTextColor="#666" autoCapitalize="none" autoCorrect={false} secureTextEntry={!pwForm.show} value={pwForm.next} onChangeText={v=>setPwForm({...pwForm,next:v,error:''})}/>
+          <TextInput style={s.input} accessibilityLabel="Confirm new password" placeholder="Confirm new password" placeholderTextColor="#666" autoCapitalize="none" autoCorrect={false} secureTextEntry={!pwForm.show} value={pwForm.confirm} onChangeText={v=>setPwForm({...pwForm,confirm:v,error:''})}/>
+          <Pressable accessibilityRole="button" onPress={()=>setPwForm(p=>({...p,show:!p.show}))} style={{alignSelf:'flex-end'}}><Text style={s.link}>{pwForm.show?'Hide passwords':'Show passwords'}</Text></Pressable>
+          {!!pwForm.error&&<Text accessibilityRole="alert" style={{color:'#A32424',fontSize:13}}>{pwForm.error}</Text>}
+          <Button primary label={pwForm.busy?'Updating…':'Update password'} onPress={async()=>{
+            if(pwForm.busy)return;
+            if(!pwForm.current){setPwForm(p=>({...p,error:'Enter your current password.'}));return;}
+            if(pwForm.next.length<10){setPwForm(p=>({...p,error:'New password must be at least 10 characters.'}));return;}
+            if(pwForm.next!==pwForm.confirm){setPwForm(p=>({...p,error:'New passwords do not match.'}));return;}
+            setPwForm(p=>({...p,busy:true,error:''}));
+            try{
+              await changePassword(pwForm.current,pwForm.next);
+              setAccountModal(null);
+              notify({message:'Password updated.'});
+            }catch(e){
+              setPwForm(p=>({...p,busy:false,error:e instanceof Error?e.message:'Could not update password.'}));
+            }
+          }}/>
+          <Button label="Cancel" onPress={()=>{if(!pwForm.busy)setAccountModal(null);}}/>
+        </ScrollView>
+      </Panel>
+      <Panel open={accountModal==='delete'} close={()=>{if(!delForm.busy)setAccountModal(null);}}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
+          <View style={[s.row,{justifyContent:'space-between'}]}>
+            <Text accessibilityRole="header" style={[s.title,{color:'#A32424'}]}>Delete account</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={()=>{if(!delForm.busy)setAccountModal(null);}} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:24}}>×</Text></Pressable>
+          </View>
+          <Text style={{lineHeight:20,color:'#151515'}}>This permanently deletes your account, job profiles, vacancies, messages, saved jobs and location data. This action cannot be undone.</Text>
+          <TextInput style={s.input} accessibilityLabel="Account password" placeholder="Enter your password" placeholderTextColor="#666" autoCapitalize="none" autoCorrect={false} secureTextEntry value={delForm.password} onChangeText={v=>setDelForm({...delForm,password:v,error:''})}/>
+          <TextInput style={s.input} accessibilityLabel="Type DELETE to confirm" placeholder="Type DELETE to confirm" placeholderTextColor="#666" autoCapitalize="characters" autoCorrect={false} value={delForm.confirm} onChangeText={v=>setDelForm({...delForm,confirm:v,error:''})}/>
+          {!!delForm.error&&<Text accessibilityRole="alert" style={{color:'#A32424',fontSize:13}}>{delForm.error}</Text>}
+          <Pressable accessibilityRole="button" disabled={delForm.busy} onPress={async()=>{
+            if(delForm.busy)return;
+            if(!delForm.password){setDelForm(p=>({...p,error:'Enter your account password.'}));return;}
+            if(delForm.confirm.trim()!=='DELETE'){setDelForm(p=>({...p,error:'Type DELETE in capital letters to confirm.'}));return;}
+            setDelForm(p=>({...p,busy:true,error:''}));
+            try{
+              await deleteAccount(delForm.password,delForm.confirm.trim());
+              setAccountModal(null);
+              clearSession();
+              notify({message:'Your account has been deleted.'});
+              router.replace({pathname:'/',params:{screen:'sign-in'}});
+            }catch(e){
+              setDelForm(p=>({...p,busy:false,error:e instanceof Error?e.message:'Could not delete account.'}));
+            }
+          }} style={{minHeight:46,backgroundColor:'#A32424',alignItems:'center',justifyContent:'center',opacity:delForm.busy?0.6:1}}>
+            <Text style={{color:'white',fontWeight:'700',fontSize:15}}>{delForm.busy?'Deleting…':'Delete my account'}</Text>
+          </Pressable>
+          <Button label="Cancel" onPress={()=>{if(!delForm.busy)setAccountModal(null);}}/>
+        </ScrollView>
+      </Panel>
     </ScrollView>;
   }
   if(base==='job'&&!editing){

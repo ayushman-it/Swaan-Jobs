@@ -33,8 +33,14 @@ export function requestCode(email:string,purpose:'signup'|'reset'|'login'){
 export function resetPassword(email:string,code:string,password:string){
   return request('POST',JSON.stringify({action:'reset',email:email.trim(),code,password}));
 }
+export function changePassword(currentPassword:string,newPassword:string){
+  return request('POST',JSON.stringify({action:'change-password',currentPassword,newPassword}));
+}
+export function deleteAccount(password:string,confirm:string){
+  return request('POST',JSON.stringify({action:'delete-account',password,confirm}));
+}
 const Context = createContext({unreadCount:0,demo:initial, update: (_patch:Partial<State>)=>{},notify:(_notice:Notice)=>{},synced:false,
-  accountId:"", member:false, signedIn:false, loading:false,otp:false,googleClient:'',login:async (_email:string,_password:string,_name?:string,_code?:string,_google?:boolean)=>{},loginWithCode:async (_email:string,_code:string)=>{}});
+  accountId:"", member:false, signedIn:false, loading:false,otp:false,googleClient:'',login:async (_email:string,_password:string,_name?:string,_code?:string,_google?:boolean)=>{},loginWithCode:async (_email:string,_code:string)=>{},clearSession:()=>{}});
 export const useSession = () => useContext(Context);
 export function SessionProvider({children}:{children:ReactNode}) {
   const [demo,set] = useState(initial);
@@ -167,7 +173,10 @@ export function SessionProvider({children}:{children:ReactNode}) {
     <Text accessibilityRole="alert" style={{fontSize:17,fontWeight:'600'}}>We couldn’t check your session.</Text>
     <Pressable accessibilityRole="button" onPress={()=>{setMode('loading');reload(n=>n+1);}} style={{padding:14,backgroundColor:'#151515'}}><Text style={{textAlign:'center',color:'white'}}>Retry connection</Text></Pressable>
   </View>;
-  return <Context.Provider value={{...providers,accountId:member?accountId:"",unreadCount,demo,update,notify,synced:signedIn&&mode==='ready',login,loginWithCode,member,signedIn,loading:mode==='loading'}}>
+  const clearSession=()=>{
+    setSignedIn(false);setMember(false);setAccountId('');set(initial);previous.current=snapshot(initial);setMode('ready');
+  };
+  return <Context.Provider value={{...providers,accountId:member?accountId:"",unreadCount,demo,update,notify,synced:signedIn&&mode==='ready',login,loginWithCode,clearSession,member,signedIn,loading:mode==='loading'}}>
     {mode==='offline'&&<Text accessibilityRole="alert" style={{padding:10,backgroundColor:'#fff3cf'}}>Changes not synced. Reload to check the latest saved version.</Text>}
     {children}
     {notice&&<View style={{position:'absolute',bottom:96,maxWidth:'92%',alignSelf:'center',backgroundColor:'#171717',

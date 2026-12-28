@@ -147,3 +147,86 @@ function resetPassword(string $email,string $password,string $code):never {
     $db->exec('COMMIT');
     respond(200,['reset'=>true]);
 }
+function tableExists(PDO $db,string $table):bool {
+    $q=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    $q->execute([$table]);
+    return (bool)$q->fetchColumn();
+}
+function changeAccountPassword(string $uid,string $current,string $next):never {
+    if(!$uid||$uid==='demo')respond(401,['error'=>'Sign in with a personal account']);
+    if(strlen($next)<10||strlen($next)>72||str_contains($next,"\0"))respond(422,['error'=>'New password must be 10 to 72 characters']);
+    $db=authTables();
+    $q=$db->prepare('SELECT password_hash FROM accounts WHERE id=?');
+    $q->execute([$uid]);
+    $hash=$q->fetchColumn();
+    if(!$hash||!password_verify($current,(string)$hash))respond(401,['error'=>'Current password is incorrect']);
+    $db->exec('BEGIN IMMEDIATE');
+    $db->prepare('UPDATE accounts SET password_hash=? WHERE id=?')->execute([password_hash($next,PASSWORD_DEFAULT),$uid]);
+    $currentDevice=$_SESSION['device']??'';
+    $db->prepare('DELETE FROM logins WHERE owner=? AND digest<>?')->execute([$uid,$currentDevice]);
+    $db->prepare('INSERT OR IGNORE INTO revoked_legacy VALUES(?)')->execute([$uid]);
+    $db->exec('COMMIT');
+    respond(200,['changed'=>true]);
+}
+function deleteAccountData(string $uid,string $password,string $confirm):never {
+    if(!$uid||$uid==='demo')respond(401,['error'=>'Sign in with a personal account']);
+    if(trim($confirm)!=='DELETE')respond(422,['error'=>'Type DELETE to confirm account deletion']);
+    $db=authTables();
+    $q=$db->prepare('SELECT email,password_hash FROM accounts WHERE id=?');
+    $q->execute([$uid]);
+    $acc=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$acc||!password_verify($password,(string)$acc['password_hash']))respond(401,['error'=>'Password is incorrect']);
+    // Collect uploaded course files before removing rows.
+    $courseIds=[];
+    if(tableExists($db,'courses')){
+        $cq=$db->prepare('SELECT id FROM courses WHERE owner=?');
+        $cq->execute([$uid]);
+        $courseIds=$cq->fetchAll(PDO::FETCH_COLUMN);
+    }
+    $db->exec('BEGIN IMMEDIATE');
+    if(tableExists($db,'entries')){
+        $eq=$db->prepare('SELECT id FROM entries WHERE owner=?');
+        $eq->execute([$uid]);
+        $entryIds=$eq->fetchAll(PDO::FETCH_COLUMN);
+        if($entryIds){
+            $in=implode(',',array_fill(0,count($entryIds),'?'));
+            foreach(['media'=>'entry','job_info'=>'job','job_map'=>'job','listing_contact'=>'entry','portfolio'=>'profile','profile_visibility'=>'profile','career_settings'=>'profile','career_labels'=>'profile','profile_details'=>'profile','individual_jobs'=>'job','bookmarks'=>'job','candidates'=>'job','decisions'=>'job','submissions'=>'job'] as $tbl=>$col){
+                if(tableExists($db,$tbl))$db->prepare("DELETE FROM $tbl WHERE $col IN ($in)")->execute($entryIds);
+            }
+        }
+        $db->prepare('DELETE FROM entries WHERE owner=?')->execute([$uid]);
+    }
+    $byOwner=[
+        'companies'=>'owner','availability'=>'owner','avatars'=>'owner','showcase'=>'owner','career_account'=>'owner',
+        'custom_categories'=>'owner','bookmarks'=>'owner','saved_people'=>'owner','courses'=>'owner',
+        'push_devices'=>'owner','user_locations'=>'owner','logins'=>'owner','google_accounts'=>'owner',
+        'revoked_legacy'=>'owner','messaging_access'=>'owner','lifetime_premium'=>'owner','profile_boost'=>'owner',
+        'vacancy_boost'=>'owner','accounts'=>'id','members'=>'id',
+    ];
+    foreach($byOwner as $tbl=>$col){
+        if(tableExists($db,$tbl))$db->prepare("DELETE FROM $tbl WHERE $col=?")->execute([$uid]);
+    }
+    if(tableExists($db,'follows'))$db->prepare('DELETE FROM follows WHERE owner=? OR peer=?')->execute([$uid,$uid]);
+    if(tableExists($db,'saved_people'))$db->prepare('DELETE FROM saved_people WHERE peer=?')->execute([$uid]);
+    if(tableExists($db,'chat_state'))$db->prepare('DELETE FROM chat_state WHERE owner=? OR peer=?')->execute([$uid,$uid]);
+    if(tableExists($db,'spam_reports'))$db->prepare('DELETE FROM spam_reports WHERE owner=? OR peer=?')->execute([$uid,$uid]);
+    if(tableExists($db,'messages'))$db->prepare('DELETE FROM messages WHERE sender=? OR recipient=?')->execute([$uid,$uid]);
+    if(tableExists($db,'events'))$db->prepare('DELETE FROM events WHERE recipient=? OR actor=?')->execute([$uid,$uid]);
+    if(tableExists($db,'candidates'))$db->prepare('DELETE FROM candidates WHERE applicant=?')->execute([$uid]);
+    if(tableExists($db,'decisions'))$db->prepare('DELETE FROM decisions WHERE applicant=?')->execute([$uid]);
+    if(tableExists($db,'submissions'))$db->prepare('DELETE FROM submissions WHERE applicant=?')->execute([$uid]);
+    if(tableExists($db,'radar_matches'))$db->prepare('DELETE FROM radar_matches WHERE recruiter=? OR candidate=?')->execute([$uid,$uid]);
+    if(tableExists($db,'user_blocks'))$db->prepare('DELETE FROM user_blocks WHERE owner=? OR peer=?')->execute([$uid,$uid]);
+    if(tableExists($db,'email_challenges')&&!empty($acc['email']))$db->prepare('DELETE FROM email_challenges WHERE email=?')->execute([strtolower((string)$acc['email'])]);
+    $db->exec('COMMIT');
+    foreach($courseIds as $cid){
+        if(is_string($cid)&&preg_match('/^[a-f0-9]{32}$/D',$cid))@unlink(storage().'/'.$cid.'.bin');
+    }
+    unset($_SESSION['device'],$_SESSION['user']);
+    deviceCookie('',1);
+    $_SESSION=[];
+    session_destroy();
+    global $local;
+    setcookie(session_name(),'',['expires'=>1,'path'=>'/api/','httponly'=>true,'secure'=>!$local,'samesite'=>'Strict']);
+    respond(200,['deleted'=>true]);
+}

@@ -111,7 +111,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
     })}
     {(!forgot||otp)&&<Button primary label={busy?'Please wait…':action} onPress={()=>void submit()}/>}
     {!forgot&&!signup&&otp&&<Text accessibilityRole="button" style={[s.link,{alignSelf:'center',paddingVertical:5}]} onPress={()=>{if(!busy){form.reset();setSent(false);count(0);setUseOtpLogin(v=>!v);}}}>{codeLogin?'Sign in with password instead':'Sign in with email code'}</Text>}
-    {!forgot&&!signup&&!codeLogin&&<Text accessibilityRole="button" style={[s.link,{alignSelf:'center',paddingVertical:5}]} onPress={()=>go('forgot-password')}>Forgot password?</Text>}
+    {!forgot&&!signup&&<Text accessibilityRole="button" style={[s.link,{alignSelf:'center',paddingVertical:5}]} onPress={()=>go('forgot-password')}>Forgot password?</Text>}
     <Button label={forgot?'Back to sign in':signup?'Already have an account? Sign in':'Create an account'} onPress={()=>go(forgot||signup?'sign-in':'sign-up')}/>
 
     <Panel open={sent} close={closeModal}>
