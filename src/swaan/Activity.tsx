@@ -41,14 +41,15 @@ export function localTime(raw:string){
   return date.toDateString()===new Date().toDateString()?time:date.toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+time;
 }
 
+const localNotices:Record<string,string>={"local-booking-requested":"New service booking request.","local-booking-accepted":"Your service booking was accepted.","local-booking-rejected":"Your service booking was declined.","local-booking-work_done":"Your provider marked work done. Please confirm completion.","local-booking-completed":"Your customer confirmed service completion.","local-booking-cancelled":"A service booking was cancelled.","local-review":"You received a new customer review.","local-id-approved":"Your Swaan Local ID verification was approved.","local-id-rejected":"Your Swaan Local ID verification was rejected. Please review your profile."};
 type Notice={id:number;actor:string;action:string;job:number;seen:number;created:string;profileId?:number;route?:string};
 export function Notifications({events,name,jobTitle,open,read,go,status}:{events:Notice[];name:(id:string)=>string;jobTitle:(id:number)=>string|undefined;open:(e:Notice)=>void;read:()=>void;go:Go;status?:ReactNode}){
   const [filter,set]=useState('All');
-  const category=(e:Notice)=>(e.action==='job-match'||e.action==='candidate-match')?'Job matches':e.action==='message'?'Messages':e.action==='follow'?'Followers':'Applications';
+  const category=(e:Notice)=>e.action.startsWith('local-booking-')?'Bookings':e.action==='local-review'?'Reviews':e.action.startsWith('local-id-')?'Verification':(e.action==='job-match'||e.action==='candidate-match')?'Job matches':e.action==='message'?'Messages':e.action==='follow'?'Followers':'Applications';
   const visible=events.filter(e=>filter==='All'||(filter==='Unread'?!e.seen:category(e)===filter));
   const count=events.filter(e=>!e.seen).length;
   return <View style={s.fill}>
-    <Heading title="Notifications" value={filter} change={set} options={['All','Unread','Job matches','Applications','Messages','Followers']}>
+    <Heading title="Notifications" value={filter} change={set} options={['All','Unread','Job matches','Applications','Messages','Followers','Bookings','Reviews','Verification']}>
       {!!events.length&&<View style={[s.row,{paddingTop:4}]}>
         <Text style={[s.muted,{flex:1,fontSize:12}]}>{count?count+' unread':'All caught up'}</Text>
         {!!count&&<Pressable accessibilityRole="button" onPress={read} style={{paddingVertical:4}}><Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>Mark all as read</Text></Pressable>}
@@ -61,16 +62,16 @@ export function Notifications({events,name,jobTitle,open,read,go,status}:{events
         detail={filter==='All'?'New followers, messages and application updates will appear here.':'Try another filter to see more updates.'}
         label={filter==='All'?'Explore jobs':'Show all'} action={()=>filter==='All'?go('search'):set('All')}/></View>}
       {visible.map(e=>{
-        const text=e.action==='candidate-match'
+        const text=localNotices[e.action]|| (e.action==='candidate-match'
           ?'— Matching candidate nearby! An available candidate matches your job requirements.'
           :e.action==='job-match'
             ?(e.route?'— New opportunity near you! A nearby recruiter is looking for someone with your skills.':'has a job matching your skills · '+(jobTitle(e.job)||'Job no longer available'))
-            :e.action==='message'?'sent you a message':e.action==='follow'?'followed you':e.action==='applied'?'applied for '+(jobTitle(e.job)||'your job'):'updated your application for '+(jobTitle(e.job)||'a job')+' · '+e.action;
+            :e.action==='message'?'sent you a message':e.action==='follow'?'followed you':e.action==='applied'?'applied for '+(jobTitle(e.job)||'your job'):'updated your application for '+(jobTitle(e.job)||'a job')+' · '+e.action);
         return <Pressable key={e.id} accessibilityRole="button" onPress={()=>open(e)}
           style={({pressed})=>[s.row,{backgroundColor:pressed?'#EFF1E9':e.seen?'#fff':'#F8FCE8',paddingHorizontal:16,paddingVertical:12,gap:12,alignItems:'flex-start',borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
-          <Portrait name={name(e.actor)} value="initials" size={38}/>
+          <Portrait name={e.action.startsWith('local-id-')?'Swaan Local':name(e.actor)} value="initials" size={38}/>
           <View style={{flex:1,minWidth:0,gap:3}}>
-            <Text style={{fontSize:14,lineHeight:19,color:'#151515',fontWeight:e.seen?'400':'600'}}>{name(e.actor)} {text}</Text>
+            <Text style={{fontSize:14,lineHeight:19,color:'#151515',fontWeight:e.seen?'400':'600'}}>{localNotices[e.action]?text:name(e.actor)+' '+text}</Text>
             <Text style={{fontSize:11,color:'#63665E'}}>{category(e)} · {localTime(e.created)}</Text>
           </View>
           {!e.seen&&<View style={{paddingTop:6}}><Dot/></View>}
