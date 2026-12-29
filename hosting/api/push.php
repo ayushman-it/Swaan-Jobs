@@ -79,6 +79,15 @@ function pushAccess(array $sender):string{
 function pushPayload(array $e):array{
     $isRadar=!empty($e['route']);
     $body=match($e['action']){
+        'local-booking-requested'=>'New service booking request.',
+        'local-booking-accepted'=>'Your service booking was accepted.',
+        'local-booking-rejected'=>'Your service booking was declined.',
+        'local-booking-work_done'=>'Your provider marked work done. Please confirm completion.',
+        'local-booking-completed'=>'Your customer confirmed service completion.',
+        'local-booking-cancelled'=>'A service booking was cancelled.',
+        'local-review'=>'You received a new customer review.',
+        'local-id-approved'=>'Your Swaan Local ID verification was approved.',
+        'local-id-rejected'=>'Your Swaan Local ID verification was rejected. Please review your profile.',
         'message'=>'You have a new message.',
         'follow'=>'You have a new follower.',
         'applied'=>'A candidate applied to your vacancy.',
