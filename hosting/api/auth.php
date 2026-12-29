@@ -96,13 +96,15 @@ function issueCode(string $email,string $purpose):never {
         if(testMailbox())file_put_contents(storage().'/test-mail.txt',$code,LOCK_EX);
         else {
             $action=$purpose==='reset'?'reset your password':($purpose==='login'?'sign in to your account':'verify your email');
-            $subject='Swaan Jobs verification code';
+            $subject='Your Swaan Jobs verification code';
             $message="Use $code to $action on Swaan Jobs. It expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.";
+            $html=otpEmailHtml($code,$action);
             $smtp=mailConfig();
             if($smtp!==null){
-                $sent=sendSmtpMail($smtp,$email,$subject,$message);
+                $sent=sendSmtpMail($smtp,$email,$subject,$message,$html);
             } else {
-                $sent=mail($email,$subject,$message,'From: '.getenv('SWAAN_OTP_FROM'));
+                [$headers,$mimeBody]=mailMime($message,$html);
+                $sent=mail($email,$subject,$mimeBody,'From: '.getenv('SWAAN_OTP_FROM')."\r\nMIME-Version: 1.0\r\n".$headers);
             }
             if(!$sent){
                 error_log('Swaan Jobs mail transport failed');
