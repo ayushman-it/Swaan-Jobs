@@ -39,6 +39,11 @@ require __DIR__.'/mail.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/google.php';
 resumeDevice();
+if(isset($_GET['assistant'])){
+ $uid=$_SESSION['user']??'';
+ if(!$uid||$uid==='demo') respond(401,['error'=>'Sign in first']);
+ require __DIR__.'/assistant.php';
+}
 if (isset($_GET['gigs'])) {
     $uid=$_SESSION['user']??'';
     if (!$uid || $uid==='demo') respond(401,['error'=>'Sign in with a personal account']);
