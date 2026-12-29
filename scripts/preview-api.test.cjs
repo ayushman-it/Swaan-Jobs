@@ -13,7 +13,7 @@ test('PHP preview isolates sessions and accepts only bounded demo values', async
   await once(portProbe,'close');
   const fs=require('node:fs');
   const privateDir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'swaan-test-'));
-  const server=spawn('php',['-S','127.0.0.1:'+port,'-t',path.resolve(__dirname,'../hosting')],{windowsHide:true,env:{...process.env,SWAAN_PRIVATE_DIR:privateDir}});
+  const server=spawn('php',['-S','127.0.0.1:'+port,'-t',path.resolve(__dirname,'../hosting')],{windowsHide:true,env:{...process.env,SWAAN_PRIVATE_DIR:privateDir,SWAAN_TEST_MAILBOX:"0"}});
   t.after(()=>server.kill());
   await once(server.stderr,'data');server.stderr.resume();
   const endpoint='http://127.0.0.1:'+port+'/api/session.php';
@@ -31,15 +31,15 @@ test('PHP preview isolates sessions and accepts only bounded demo values', async
   // Only the isolated temporary database uses this per-run test password.
   const testPassword=require('node:crypto').randomUUID();
   require('node:child_process').execFileSync('php',['-r',
-    '$db=new PDO("sqlite:".$argv[1]); $db->prepare("UPDATE accounts SET password_hash=? WHERE id=?")->execute([password_hash(trim(stream_get_contents(STDIN)),PASSWORD_DEFAULT),"demo"]);',
+    '$db=new PDO("sqlite:".$argv[1]); $db->prepare("INSERT INTO accounts(password_hash,id,email) VALUES(?,?,?)")->execute([password_hash(trim(stream_get_contents(STDIN)),PASSWORD_DEFAULT),"preview-test","preview-test@example.test"]);',
     path.join(privateDir,'swaan.sqlite')],{input:testPassword});
-  const login=await call('POST',cookie,{email:'demo@swaanjobs.test',password:testPassword});
+  const login=await call('POST',cookie,{email:'preview-test@example.test',password:testPassword});
   assert.equal(login.status,200);
   const authenticated=login.headers.get('set-cookie').split(';')[0];
   assert.notEqual(authenticated,cookie);
   assert.equal((await (await call('GET',cookie)).json()).user,null);
   cookie=authenticated;
-  assert.equal((await (await call('GET',cookie)).json()).user,'demo');
+  assert.equal((await (await call('GET',cookie)).json()).user,'preview-test');
   assert.equal((await call('PUT',cookie,sample)).status,200);
   assert.equal((await call('PUT',cookie,sample)).status,409);
   assert.deepEqual((await (await call('GET',cookie)).json()).state,sample);
