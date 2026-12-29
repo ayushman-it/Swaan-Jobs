@@ -38,6 +38,7 @@ function resumeDevice():void {
     $cookie=$_COOKIE['SWAANDEVICE']??'';
     if(!$cookie&&!isset($_SESSION['user']))return;
     $db=authTables();
+    if(($_SESSION['user']??'')==='demo'&&!testMailbox()){forgetDevice();return;}
     if(!$cookie&&!isset($_SESSION['device'])&&isset($_SESSION['user'])){
         $q=$db->prepare('SELECT owner FROM revoked_legacy WHERE owner=?');
         $q->execute([$_SESSION['user']]);
@@ -49,6 +50,7 @@ function resumeDevice():void {
     $q=$db->prepare('SELECT owner FROM logins WHERE digest=? AND expires>?');
     $q->execute([$digest,time()]);
     $owner=$q->fetchColumn();
+    if($owner==='demo'&&!testMailbox()){$db->prepare('DELETE FROM logins WHERE owner=?')->execute(['demo']);$owner=false;}
     if(!$owner){
         unset($_SESSION['device'],$_SESSION['user']);
         if($cookie)deviceCookie('',1);
@@ -202,7 +204,22 @@ function deleteAccountData(string $uid,string $password,string $confirm):never {
         }
         $db->prepare('DELETE FROM entries WHERE owner=?')->execute([$uid]);
     }
+    // Remove local-service personal data and dependent reviews/reports.
+    if(tableExists($db,'local_reviews')){
+        foreach(['local_review_reports','local_review_hidden'] as $table){
+            if(tableExists($db,$table))$db->prepare("DELETE FROM $table WHERE review IN (SELECT id FROM local_reviews WHERE customer=? OR worker=?)")->execute([$uid,$uid]);
+        }
+        $db->prepare('DELETE FROM local_reviews WHERE customer=? OR worker=?')->execute([$uid,$uid]);
+    }
+    if(tableExists($db,'local_review_reports'))$db->prepare('DELETE FROM local_review_reports WHERE reporter=?')->execute([$uid]);
+    if(tableExists($db,'local_review_hidden'))$db->prepare('UPDATE local_review_hidden SET moderator=? WHERE moderator=?')->execute(['deleted',$uid]);
+    if(tableExists($db,'local_bookings'))$db->prepare('DELETE FROM local_bookings WHERE customer=? OR worker=?')->execute([$uid,$uid]);
+    if(tableExists($db,'public_entity_ids')){
+        $db->prepare("DELETE FROM public_entity_ids WHERE kind IN ('user','company') AND entity=?")->execute([$uid]);
+        if(!empty($entryIds)){$in=implode(',',array_fill(0,count($entryIds),'?'));$db->prepare("DELETE FROM public_entity_ids WHERE kind IN ('job','profile','skill','product') AND entity IN ($in)")->execute($entryIds);}
+    }
     $byOwner=[
+        'local_gig_profiles'=>'owner','local_gig_setup'=>'owner','local_gig_proofs'=>'owner','local_public_ids'=>'owner','assistant_quota'=>'owner',
         'companies'=>'owner','availability'=>'owner','avatars'=>'owner','showcase'=>'owner','career_account'=>'owner',
         'custom_categories'=>'owner','bookmarks'=>'owner','saved_people'=>'owner','courses'=>'owner',
         'push_devices'=>'owner','user_locations'=>'owner','logins'=>'owner','google_accounts'=>'owner',
