@@ -1,4 +1,4 @@
-import {PlanComparison} from './Plans';
+
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Modal, Platform, Share, Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
@@ -177,18 +177,18 @@ function PreviewReply(){
   const [sent,setSent]=useState(false);
   return sent?<Text style={{backgroundColor:'#D5F542',padding:12,alignSelf:'flex-end'}}>Yes, what time works for you?</Text>:<Button primary label="Try a sample reply" onPress={()=>setSent(true)}/>;
 }
-export function PremiumDetails({active=false}:{active?:boolean}={}){
-  const [preview,setPreview]=useState(false);
-  if(preview)return <View style={s.card}>
-    <Text style={s.section}>★ Premium preview · ₹0</Text>
-    <Text style={s.muted}>Try a reply in this sample chat. Nothing is sent and your account stays unchanged.</Text>
-    <Text style={{backgroundColor:'#F5F6F1',padding:12}}>Hiring team · Are you available for an interview?</Text>
-    <PreviewReply/>
-    <Button label="Exit preview" onPress={()=>setPreview(false)}/>
-  </View>;
-  return <View style={{gap:14}}>
-    {!active&&<Text style={[s.muted,{fontSize:12}]}>Plan preview · Paid checkout is not enabled.</Text>}
-    <PlanComparison active={active}/>
-    {!active&&<Button primary label="Try Premium demo · ₹0" onPress={()=>setPreview(true)}/>}
-  </View>;
+export function PremiumDetails({active=false,onExplore}:{active?:boolean;onExplore?:()=>void}={}){
+  const [open,setOpen]=useState(true);
+  return <Modal visible={open} transparent animationType="fade" onRequestClose={()=>{setOpen(false);onExplore?.();}}>
+    <View style={{flex:1,backgroundColor:'rgba(0,0,0,.55)',justifyContent:'center',padding:20}}>
+      <View style={{backgroundColor:'#fff',padding:24,gap:14,alignItems:'center'}}>
+        <View style={{backgroundColor:'#D5F542',padding:18}}><Text style={{fontSize:36}}>🎉</Text></View>
+        <Text style={s.title}>Congratulations!</Text>
+        <Text style={s.section}>Everything is FREE.</Text>
+        <Text style={{textAlign:'center',color:'#555'}}>No premium subscription needed. Explore all Swaan Jobs features for free.</Text>
+        <Text style={{textAlign:'center'}}>अब सभी सुविधाएँ बिल्कुल मुफ्त हैं!</Text>
+        <View style={{alignSelf:'stretch'}}><Button primary label="Just Explore Now →" onPress={()=>{setOpen(false);onExplore?.();}}/></View>
+      </View>
+    </View>
+  </Modal>;
 }
