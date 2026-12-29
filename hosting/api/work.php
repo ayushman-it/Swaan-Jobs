@@ -497,13 +497,21 @@ if ($method==='POST') {
 }
 if ($method!=='GET' || $op!=='list') respond(405,['error'=>'Invalid request']);
 $all=static fn($sql,...$args)=>queryWork($sql,...$args)->fetchAll(PDO::FETCH_ASSOC);
+$db->exec("CREATE TABLE IF NOT EXISTS public_entity_ids (kind TEXT NOT NULL, entity TEXT NOT NULL, public_id TEXT NOT NULL UNIQUE, PRIMARY KEY(kind,entity))");
+function publicEntityId(PDO $db,string $kind,string $entity):string{
+ $prefix=['user'=>'SWU','company'=>'SWE','job'=>'SWJ','profile'=>'SWC','skill'=>'SWF','product'=>'SWP'][$kind]??'SWX';
+ $q=$db->prepare('SELECT public_id FROM public_entity_ids WHERE kind=? AND entity=?');$q->execute([$kind,$entity]);$id=$q->fetchColumn();
+ if(!$id){$db->prepare('INSERT OR IGNORE INTO public_entity_ids VALUES(?,?,?)')->execute([$kind,$entity,$prefix.'-'.strtoupper(bin2hex(random_bytes(10)))]);$q->execute([$kind,$entity]);$id=$q->fetchColumn();}
+ return (string)$id;
+}
 $companies=[];
 foreach ($all('SELECT * FROM companies') as $row) {
     $info=json_decode($row['info'],true);
     if ($row['owner']!==$uid) $info=array_intersect_key($info,array_flip(['name','industry','size','about','city','website','headline']));
-    $companies[$row['owner']]=$info+['logo'=>$row['logo']];
+    if(blockedPair($uid,$row['owner']))continue;
+    $companies[$row['owner']]=$info+['logo'=>$row['logo'],'publicId'=>publicEntityId($db,'company',$row['owner'])];
 }
-respond(200,[
+$result=[
  'companies'=>(object)$companies,
  'customCategories'=>queryWork('SELECT name FROM custom_categories WHERE owner=? ORDER BY rowid ASC',$uid)->fetchAll(PDO::FETCH_COLUMN),
  'account'=>queryWork('SELECT * FROM career_account WHERE owner=?',$uid)->fetch(PDO::FETCH_ASSOC)?:null,
@@ -560,4 +568,17 @@ respond(200,[
      UNION SELECT id FROM (SELECT id FROM messages WHERE (sender=? AND recipient=?) OR (recipient=? AND sender=?) ORDER BY id DESC LIMIT 200)
  ) AND NOT EXISTS (SELECT 1 FROM chat_state c WHERE c.owner=? AND c.peer=CASE WHEN messages.sender=? THEN messages.recipient ELSE messages.sender END AND messages.id<=c.cleared)
  ORDER BY messages.id DESC',$uid,$uid,$uid,$uid,$_GET['peer']??'',$uid,$_GET['peer']??'',$uid,$uid)
-]);
+];
+foreach(['entries','talent','people'] as $group){
+ $visible=[];
+ foreach($result[$group] as $row){
+  $owner=(string)($row['owner']??$row['id']);
+  if(blockedPair($uid,$owner))continue;
+  $kind=$group==='people'?'user':($group==='talent'?'profile':$row['kind']);
+  $entity=(string)($group==='talent'?$row['profileId']:$row['id']);
+  $row['publicId']=publicEntityId($db,$kind,$entity);
+  $visible[]=$row;
+ }
+ $result[$group]=$visible;
+}
+respond(200,$result);
