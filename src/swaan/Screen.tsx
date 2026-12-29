@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { MenuView } from '@expo/ui/community/menu';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cities, couponTarget, destination, ids, screens, safeFields, type Form } from './model';
 import { hosted, initial, useSession } from './session';
@@ -47,17 +47,36 @@ function BottomTabs({base, admin, go}:{base:string; admin:boolean; go:Go}) {
   // All tabs use the same safe-area inset. Only overlay feeds that reserve space below their last item.
   const {member}=useSession();
   const {bottom}=useSafeAreaInsets();
+  const [barWidth,setBarWidth]=useState(0);
+  const index=Math.max(0,items.findIndex(([key])=>key===active));
+  const targetIndex=useRef(index);targetIndex.current=index;
+  const widthRef=useRef(0);widthRef.current=barWidth;
+  const goRef=useRef(go);goRef.current=go;
+  const itemsRef=useRef(items);itemsRef.current=items;
+  const position=useRef(new Animated.Value(index)).current;
+  const start=useRef(index);
+  const dragging=useRef(false);
+  useEffect(()=>{if(!dragging.current)Animated.spring(position,{toValue:index,useNativeDriver:false,speed:22,bounciness:0}).start();},[index,position]);
+  const gesture=useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture:(_,g)=>Math.abs(g.dx)>9&&Math.abs(g.dx)>Math.abs(g.dy)*1.5,
+    onPanResponderGrant:()=>{dragging.current=true;position.stopAnimation();start.current=targetIndex.current;},
+    onPanResponderMove:(_,g)=>{const cell=Math.max(1,(widthRef.current-10)/itemsRef.current.length);position.setValue(Math.max(0,Math.min(itemsRef.current.length-1,start.current+g.dx/cell)));},
+    onPanResponderRelease:(_,g)=>{const cell=Math.max(1,(widthRef.current-10)/itemsRef.current.length);const next=Math.max(0,Math.min(itemsRef.current.length-1,Math.round(start.current+g.dx/cell+(Math.abs(g.vx)>0.55?Math.sign(g.dx)*0.35:0))));dragging.current=false;Animated.spring(position,{toValue:next,useNativeDriver:false,speed:22,bounciness:0}).start();if(next!==targetIndex.current)goRef.current(itemsRef.current[next][0]);},
+    onPanResponderTerminate:()=>{dragging.current=false;Animated.spring(position,{toValue:targetIndex.current,useNativeDriver:false,speed:22,bounciness:0}).start();},
+    onPanResponderTerminationRequest:()=>true,
+  })).current;
   const floating=base==='inbox-list'||base==='home'||base==='search'||base==='radar'||(member&&base==='profile');
   return <View nativeID="swaan-floating" pointerEvents="box-none" style={[{paddingHorizontal:14,paddingTop:8,paddingBottom:tabInset(bottom,Platform.OS),flexShrink:0},floating&&{position:'absolute',bottom:0,left:0,right:0,zIndex:8}]}>
-    <View nativeID="swaan-tabs" accessibilityRole="tablist" style={{
+    <View nativeID="swaan-tabs" accessibilityRole="tablist" onLayout={e=>setBarWidth(e.nativeEvent.layout.width)} {...gesture.panHandlers} style={{
       width:'100%',maxWidth:440,alignSelf:'center',flexDirection:'row',padding:5,borderRadius:40,
       borderWidth:1,borderColor:'rgba(21,21,21,0.09)',backgroundColor:'rgba(255,255,255,0.96)',elevation:6}}>
+      {barWidth>10&&<Animated.View pointerEvents="none" style={{position:'absolute',left:5,top:5,bottom:5,width:(barWidth-10)/items.length,borderRadius:30,backgroundColor:'rgba(21,21,21,0.09)',transform:[{translateX:Animated.multiply(position,(barWidth-10)/items.length)}]}}/>}
       {items.map(([key,title])=>{
         const selected=key===active;
         return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={title}
           accessibilityState={{selected}} onPress={()=>go(key)}
           style={({pressed})=>({flex:1,alignItems:'center',justifyContent:'center',minHeight:48,
-            borderRadius:30,backgroundColor:selected?'rgba(21,21,21,0.09)':pressed?'rgba(21,21,21,0.05)':'transparent'})}>
+            borderRadius:30,backgroundColor:selected&&barWidth<=10?'rgba(21,21,21,0.09)':pressed?'rgba(21,21,21,0.05)':'transparent'})}>
           <View>
             <Image source={tabIcons[key]} accessible={false} contentFit="contain" style={{width:25,height:25,opacity:selected?1:0.86}}/>
             {(key==='search'||key==='radar')&&<View accessible={false} style={{position:'absolute',bottom:-2,right:-5,
