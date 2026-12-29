@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 if (!defined('SWAAN_API')) { http_response_code(404); exit; }
+function localNotice(PDO $db,string $recipient,string $actor,string $action):void{
+ if($recipient===$actor)return;
+ $db->prepare('INSERT INTO events(recipient,actor,action,job) VALUES(?,?,?,NULL)')->execute([$recipient,$actor,$action]);
+ $event=(int)$db->lastInsertId();
+ $page=str_starts_with($action,'local-id-')||$action==='local-review'?'dashboard':'bookings';
+ $db->prepare('INSERT INTO radar_event_meta(event,route) VALUES(?,?)')->execute([$event,'/local-gigs?page='.$page]);
+}
 function localBookingSchema(PDO $db):void{
  $db->exec("CREATE TABLE IF NOT EXISTS local_public_ids (owner TEXT PRIMARY KEY, public_id TEXT NOT NULL UNIQUE);
  CREATE TABLE IF NOT EXISTS local_bookings (id TEXT PRIMARY KEY, customer TEXT NOT NULL, worker TEXT NOT NULL, category TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'requested', created INTEGER NOT NULL);
@@ -68,7 +75,8 @@ function localBookingHandle(PDO $db,string $uid,string $method):never{
   $q=$db->prepare("SELECT COUNT(*) FROM local_bookings WHERE customer=? AND status IN ('requested','accepted','work_done')");$q->execute([$uid]);if((int)$q->fetchColumn()>=10)respond(429,['error'=>'Complete or cancel existing requests first']);
   $q=$db->prepare("SELECT 1 FROM local_bookings WHERE customer=? AND worker=? AND status IN ('requested','accepted','work_done')");$q->execute([$uid,$worker]);if($q->fetchColumn())respond(409,['error'=>'You already have an active request']);
   $id='SWB-'.strtoupper(bin2hex(random_bytes(12)));$db->prepare('INSERT INTO local_bookings VALUES(?,?,?,?,?,?,?)')->execute([$id,$uid,$worker,$category,trim($note),'requested',time()]);
-  $db->exec('COMMIT');respond(200,['id'=>$id]);
+  localNotice($db,$worker,$uid,'local-booking-requested');
+  $db->exec('COMMIT');pushFlushIfDue($db);respond(200,['id'=>$id]);
  }
  $id=$p['booking']??'';if(!is_string($id))respond(422,['error'=>'Invalid booking']);
  $q=$db->prepare('SELECT * FROM local_bookings WHERE id=? AND (customer=? OR worker=?)');$q->execute([$id,$uid,$uid]);$b=$q->fetch(PDO::FETCH_ASSOC);
@@ -79,6 +87,7 @@ function localBookingHandle(PDO $db,string $uid,string $method):never{
   if(!is_int($rating)||$rating<1||$rating>5||!is_string($comment)||strlen($comment)>1500||!trim($comment))respond(422,['error'=>'Choose a rating and write a review']);
   $q=$db->prepare('INSERT OR IGNORE INTO local_reviews VALUES(?,?,?,?,?,?,?)');$q->execute(['SWR-'.strtoupper(bin2hex(random_bytes(12))),$id,$uid,$b['worker'],$rating,trim($comment),time()]);
   if(!$q->rowCount())respond(409,['error'=>'This booking already has a review']);
+  localNotice($db,$b['worker'],$uid,'local-review');
  }else{
   $next=null;$worker=$b['worker']===$uid;
   if($worker&&$b['status']==='requested'&&in_array($op,['accept','reject'],true))$next=$op==='accept'?'accepted':'rejected';
@@ -88,6 +97,7 @@ function localBookingHandle(PDO $db,string $uid,string $method):never{
   if(!$next)respond(409,['error'=>'This booking action is unavailable']);
   if(in_array($next,['accepted','work_done'],true)&&localBlocked($db,$b['customer'],$b['worker']))respond(403,['error'=>'Professional unavailable']);
   $db->prepare('UPDATE local_bookings SET status=? WHERE id=?')->execute([$next,$id]);
+  localNotice($db,$worker?$b['customer']:$b['worker'],$uid,'local-booking-'.$next);
  }
- $db->exec('COMMIT');respond(200,['ok'=>true]);
+ $db->exec('COMMIT');pushFlushIfDue($db);respond(200,['ok'=>true]);
 }
