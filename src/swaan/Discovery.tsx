@@ -1,3 +1,4 @@
+import {smartMatch,isPublicId} from './search';
 import {useState} from 'react';
 import {Image} from 'expo-image';
 import {Pressable,ScrollView,Text,TextInput,View} from 'react-native';
@@ -6,7 +7,7 @@ import {s} from './ui';
 import {EmptyState} from './EmptyState';
 import {cities} from './model';
 
-export type DirectoryItem={bookmark?:()=>void;saved?:boolean;id:string;title:string;subtitle:string;city:string;description?:string;skills?:string;experience?:string;availability?:string;pay?:string;image?:string|number;owner?:boolean;applied?:boolean;detail:()=>void;action?:()=>void;label?:string};
+export type DirectoryItem={publicId?:string;userId?:string;bookmark?:()=>void;saved?:boolean;id:string;title:string;subtitle:string;city:string;description?:string;skills?:string;experience?:string;availability?:string;pay?:string;image?:string|number;owner?:boolean;applied?:boolean;detail:()=>void;action?:()=>void;label?:string};
 type Group='Jobs'|'Companies'|'Job seekers'|'Freelancers';
 export type DirectoryGroups=Record<Group,DirectoryItem[]>;
 const groups:Group[]=['Jobs','Companies','Job seekers','Freelancers'];
@@ -23,7 +24,7 @@ export function LineIcon({path,size=20,color='#151515'}:{path:string;size?:numbe
 export function ExploreSearch({value,change}:{value:string;change:(v:string)=>void}){
   return <View style={{width:'100%',minHeight:48,borderWidth:1,borderColor:'#E4E6DF',flexDirection:'row',gap:10,alignItems:'center',paddingHorizontal:10,backgroundColor:'white'}}>
     <LineIcon path='<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>' size={18}/>
-    <TextInput accessibilityLabel="Search Explore" placeholder="Search by name, role or skill" placeholderTextColor="#666" value={value} onChangeText={change}
+    <TextInput accessibilityLabel="Search Explore" placeholder="Search name, skill or ID" placeholderTextColor="#666" value={value} onChangeText={change}
       style={{flex:1,minWidth:0,minHeight:46,paddingVertical:8,fontSize:16,color:'#151515'}} returnKeyType="search"/>
     {!!value&&<Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={()=>change('')} hitSlop={6}><Text style={{fontSize:19,color:'#555'}}>×</Text></Pressable>}
   </View>;
@@ -39,8 +40,9 @@ export function Discovery({items,initialGroup='Jobs',city,applied,saved,headerSe
   const query=headerSearch??localQuery;
   const setQuery=onSearch??setLocalQuery;
   const [location,setLocation]=useState(initialGroup==='Jobs'?city:'All');
-  const visible=items[group].filter(item=>(location==='All'||(item.city||'').toLowerCase()===location.toLowerCase()||(item.city||'').toLowerCase()==='remote')&&
-    [item.title,item.subtitle,item.city,item.description,item.skills,item.experience].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  const exact=isPublicId(query);
+  const visible=(exact?groups.flatMap(g=>items[g]):items[group]).filter(item=>(exact||location==='All'||(item.city||'').toLowerCase()===location.toLowerCase()||(item.city||'').toLowerCase()==='remote')&&
+    smartMatch(query,[item.title,item.subtitle,item.city,item.description,item.skills,item.experience],[item.publicId,item.userId]));
   return <View style={s.fill}>
     <View style={{flexDirection:'row',backgroundColor:'white',paddingHorizontal:10,borderBottomWidth:1,borderColor:'#E4E6DF'}}>{groups.map(key=><Pressable accessibilityRole="tab" accessibilityState={{selected:group===key}} key={key} onPress={()=>{setGroup(key);setLocation(key==='Jobs'?city:'All');setQuery('');}}
         style={{flex:1,minHeight:39,paddingVertical:4,gap:2,alignItems:'center',borderBottomWidth:2,borderColor:group===key?'#D5F542':'transparent'}}><LineIcon path={groupIcons[key]} size={16} color={group===key?'#151515':'#777'}/><Text numberOfLines={1} style={{fontSize:11,fontWeight:group===key?'700':'500',color:group===key?'#151515':'#666'}}>{key}</Text></Pressable>)}</View>
@@ -52,12 +54,12 @@ export function Discovery({items,initialGroup='Jobs',city,applied,saved,headerSe
       </ScrollView>
       {group==='Jobs'&&<View style={[s.row,{paddingBottom:2}]}><CompactButton label="Applied jobs →" onPress={applied}/><CompactButton label="Saved jobs" onPress={saved}/></View>}
     </View>
-      <Text style={[s.muted,{fontSize:12}]}>{visible.length} {group.toLowerCase()} found</Text>
-      {visible.map(item=>group==='Job seekers'?<TalentCard key={item.id} id={item.id} name={item.subtitle} role={item.title} city={item.city} photo={item.image} skills={item.skills} experience={item.experience} status={item.availability} bookmark={item.bookmark} saved={item.saved} open={item.detail}/>:<View key={item.id} style={[s.card,{gap:7,padding:11}]}>
+      <Text style={[s.muted,{fontSize:12}]}>{visible.length} {exact?'matching records':group.toLowerCase()} found</Text>
+      {visible.map(item=>!exact&&group==='Job seekers'?<TalentCard key={item.id} id={item.id} name={item.subtitle} role={item.title} city={item.city} photo={item.image} skills={item.skills} experience={item.experience} status={item.availability} bookmark={item.bookmark} saved={item.saved} open={item.detail}/>:<View key={item.id} style={[s.card,{gap:7,padding:11}]}>
         <Pressable accessibilityRole="button" onPress={item.detail} style={[s.row,{alignItems:'flex-start'}]}>
           {item.image?<Image source={item.image} style={{width:40,height:40}} contentFit="contain"/>:<Portrait name={item.subtitle||item.title} size={40}/>}
           <View style={{flex:1,gap:5}}><Text style={{fontSize:16,fontWeight:'700'}}>{item.title}</Text><Text style={s.muted}>{item.subtitle} · {item.city}</Text>
-            {!!item.availability&&<Text style={{fontSize:12,fontWeight:'600'}}>{item.availability}</Text>}
+            {!!item.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{item.publicId}</Text>}{!!item.availability&&<Text style={{fontSize:12,fontWeight:'600'}}>{item.availability}</Text>}
           </View>
         </Pressable>
         {!!item.pay&&<Text style={{fontWeight:'600'}}>{item.pay}</Text>}
