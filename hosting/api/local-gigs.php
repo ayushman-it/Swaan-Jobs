@@ -47,6 +47,17 @@ function gigHandle(string $uid,string $method): never {
     require_once __DIR__.'/local-bookings.php';
     localBookingSchema($db);
     if(isset($_GET['bookings'])) localBookingHandle($db,$uid,$method);
+    if(isset($_GET['lookup'])){
+        if($method!=='GET')respond(405,['error'=>'Method not allowed']);
+        $id=$_GET['lookup'];
+        if(!is_string($id)||!preg_match('/^SWL-[A-F0-9]{16}$/D',$id))respond(422,['error'=>'Invalid professional ID']);
+        $q=$db->prepare("SELECT i.owner,s.details,m.name FROM local_public_ids i JOIN local_gig_setup s ON s.owner=i.owner JOIN members m ON m.id=i.owner JOIN accounts a ON a.id=i.owner WHERE i.public_id=? AND s.verification='approved' AND EXISTS(SELECT 1 FROM local_gig_profiles g WHERE g.owner=i.owner AND g.contact_consent=1 AND g.category=json_extract(s.details,'$.category'))");
+        $q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$row||localBlocked($db,$uid,$row['owner']))respond(404,['error'=>'Professional unavailable']);
+        $d=json_decode($row['details'],true)?:[];
+        $q=$db->prepare('SELECT phone,lat,lon FROM local_gig_profiles WHERE owner=? AND category=? AND available=1 AND contact_consent=1 AND updated_at>=?');$q->execute([$row['owner'],$d['category']??'',time()-GIG_AVAILABILITY_TTL]);$online=$q->fetch(PDO::FETCH_ASSOC);
+        respond(200,['worker'=>['publicId'=>$id,'name'=>$d['name']??$row['name'],'category'=>$d['category']??'','city'=>$d['city']??'','area'=>$d['area']??'','qualification'=>$d['qualification']??'','workType'=>$d['workType']??'','price'=>$d['price']??'','priceUnit'=>$d['priceUnit']??'','about'=>$d['about']??'','skills'=>$d['skills']??'','experience'=>$d['experience']??'','phone'=>$online['phone']??'','distance'=>null,'lat'=>$online?round((float)$online['lat'],3):0,'lon'=>$online?round((float)$online['lon'],3):0,'online'=>(bool)$online]]);
+    }
     if (isset($_GET['proof']) || isset($_GET['review'])) {
         $key=base64_decode((string)getenv('SWAAN_GIG_PROOF_KEY'),true);
         $reviewers=array_filter(array_map('trim',explode(',',(string)getenv('SWAAN_GIG_REVIEWERS'))));
