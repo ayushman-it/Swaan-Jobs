@@ -4,6 +4,13 @@ if (!defined('SWAAN_API')) { http_response_code(404); exit; }
 if ($method!=='POST') respond(405,['error'=>'Method not allowed']);
 if (explode(';',$_SERVER['CONTENT_TYPE']??'')[0]!=='application/json') respond(415,['error'=>'JSON required']);
 $key=getenv('GROQ_API_KEY');
+if (!$key) {
+    $secret=storage().'/groq-key.txt';
+    if (is_file($secret) && !is_link($secret) && is_readable($secret)) {
+        $key=trim((string)file_get_contents($secret,false,null,0,1024));
+    }
+}
+if (!is_string($key) || !preg_match('/^gsk_[A-Za-z0-9_-]+$/D',$key)) $key=false;
 if (!$key || !function_exists('curl_init')) respond(503,['error'=>'Vayu is not configured yet.']);
 $raw=file_get_contents('php://input',false,null,0,8193);
 $p=json_decode($raw,true);
