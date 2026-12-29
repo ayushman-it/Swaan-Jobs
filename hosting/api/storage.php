@@ -29,7 +29,7 @@ function db(): PDO {
         id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL,
         kind TEXT NOT NULL, bytes INTEGER NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
         archived INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(owner) REFERENCES accounts(id))');
-    $pdo->prepare('INSERT OR IGNORE INTO accounts(id,email,password_hash) VALUES (?,?,?)')
+    if(PHP_SAPI==='cli-server' && getenv('SWAAN_TEST_MAILBOX')==='1' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true)) $pdo->prepare('INSERT OR IGNORE INTO accounts(id,email,password_hash) VALUES (?,?,?)')
         ->execute(['demo','demo@swaanjobs.test','$2y$12$j0bqcuaf8lywNp.fD9uo7OgWQcC.I6Q8TRT2AKzx85coaEew0b3da']);
     return $pdo;
 }
@@ -71,7 +71,7 @@ function courses(string $owner,string $method): never {
         $quota=$db->prepare('SELECT COALESCE(SUM(bytes),0) AS used,COUNT(*) AS total FROM courses WHERE owner=?');
         $quota->execute([$owner]);
         $usage=$quota->fetch(PDO::FETCH_ASSOC);
-        if ($usage['used']+$file['size']>100*1024*1024 || $usage['total']>=100) respond(409,['error'=>'Demo storage is full']);
+        if ($usage['used']+$file['size']>100*1024*1024 || $usage['total']>=100) respond(409,['error'=>'Storage limit reached']);
         $id=bin2hex(random_bytes(16));
         $path=storage().'/'.$id.'.bin';
         if (!move_uploaded_file($file['tmp_name'],$path)) respond(503,['error'=>'Upload failed']);
