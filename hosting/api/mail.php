@@ -73,7 +73,36 @@ function smtpHeaderText(string $value): string {
     return $clean;
 }
 
-function sendSmtpMail(array $cfg, string $to, string $subject, string $body): bool {
+function otpEmailHtml(string $code, string $action): string {
+    $code=htmlspecialchars($code,ENT_QUOTES,'UTF-8');
+    $action=htmlspecialchars($action,ENT_QUOTES,'UTF-8');
+    return <<<HTML
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f5f6f1;font-family:Arial,sans-serif;color:#151515">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f6f1"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid #dedfd7">
+<tr><td style="padding:22px 24px;border-bottom:4px solid #d5f542"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td><img src="https://swaanjobs.cuboidsoft.in/pwa/swaan-64.png" width="40" height="40" alt="Swaan Jobs" style="display:block;border:0"></td><td style="padding-left:10px;font-size:22px;font-weight:bold">Swaan Jobs</td></tr></table></td></tr>
+<tr><td style="padding:28px 24px"><p style="margin:0 0 10px;font-size:12px;font-weight:bold;letter-spacing:1.5px;color:#575757">ACCOUNT SECURITY</p><h1 style="font-size:26px;line-height:1.25;margin:0 0 16px">Your verification code</h1>
+<p style="font-size:15px;line-height:1.6;margin:0 0 20px">Use the following code to {$action} on Swaan Jobs.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="background:#d5f542;padding:22px 8px;font-size:34px;line-height:1.2;letter-spacing:6px;font-weight:bold;color:#151515">{$code}</td></tr></table>
+<p style="margin:18px 0;font-size:14px;line-height:1.6">This code expires in <strong>10 minutes</strong>. Do not share it with anyone, including our support team.</p><p style="font-size:13px;color:#575757;line-height:1.6;margin:0">If you did not request this code, you can safely ignore this email.</p></td></tr>
+<tr><td style="padding:20px 24px;background:#f0f2e9;border-top:1px solid #dedfd7"><p style="font-size:15px;font-weight:bold;margin:0 0 6px">Your skills. Your opportunities.</p><p style="font-size:13px;line-height:1.5;margin:0;color:#555">Find work, hire talent and discover local professionals with Swaan Jobs.</p></td></tr>
+<tr><td style="padding:16px 24px;font-size:11px;color:#666;line-height:1.5">Swaan Jobs &middot; Automated account security email. Please do not reply with your verification code.</td></tr>
+</table></td></tr></table></body></html>
+HTML;
+}
+
+function mailMime(string $plain, ?string $html=null): array {
+    $encode=static fn(string $s):string=>rtrim(chunk_split(base64_encode($s),76,"\r\n"),"\r\n");
+    if($html===null)return ["Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64",$encode($plain)];
+    $boundary='swaan_'.bin2hex(random_bytes(16));
+    $headers='Content-Type: multipart/alternative; boundary="'.$boundary.'"';
+    $body="--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".$encode($plain)
+        ."\r\n--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".$encode($html)."\r\n--$boundary--";
+    return [$headers,$body];
+}
+
+function sendSmtpMail(array $cfg, string $to, string $subject, string $body, ?string $html=null): bool {
     $to = trim(str_replace(["\r", "\n"], '', $to));
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
     $host = $cfg['host'];
@@ -130,9 +159,8 @@ function sendSmtpMail(array $cfg, string $to, string $subject, string $body): bo
         }
         $domain = substr(strrchr($cfg['from'], '@') ?: '@swaanjobs.local', 1);
         $fromHeader = smtpHeaderText($cfg['fromName']).' <'.$cfg['from'].'>';
-        $normalized = str_replace(["\r\n", "\r"], "\n", $body);
-        $stuffed = preg_replace('/^\./m', '..', $normalized) ?? $normalized;
-        $crlfBody = str_replace("\n", "\r\n", $stuffed);
+        [$mimeHeaders,$mimeBody]=mailMime($body,$html);
+        $crlfBody = preg_replace('/^\\./m', '..', $mimeBody) ?? $mimeBody;
         $message = implode("\r\n", [
             'From: '.$fromHeader,
             'To: <'.$to.'>',
@@ -140,8 +168,7 @@ function sendSmtpMail(array $cfg, string $to, string $subject, string $body): bo
             'Date: '.date(DATE_RFC2822),
             'Message-ID: <'.bin2hex(random_bytes(16)).'@'.$domain.'>',
             'MIME-Version: 1.0',
-            'Content-Type: text/plain; charset=UTF-8',
-            'Content-Transfer-Encoding: 8bit',
+            $mimeHeaders,
             '',
             $crlfBody,
             '.',
