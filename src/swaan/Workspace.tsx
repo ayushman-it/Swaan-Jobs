@@ -1,3 +1,4 @@
+import {smartMatch,isPublicId} from './search';
 import {usePush} from './Push';
 import {RADAR_RADII,useLiveRadar} from './useLiveRadar';
 import {PlanTeaser} from './Plans';
@@ -24,8 +25,8 @@ import {Animated,AccessibilityInfo,Linking,AppState,Platform,Pressable,ScrollVie
 import {api,changePassword,deleteAccount,initial,useSession} from './session';
 import {ShareApp,PremiumDetails,Button,s,type Go} from './ui';
 
-type Entry={extra?:string;active?:number;archived?:number;radar?:number;boostUntil?:number;contactPhone?:string;whatsapp?:string;hrNote?:string;headline?:string;certificates?:string;achievements?:string;resumePublic?:number;individual?:number;visible?:number;projects?:string;availability?:string;lat?:number;lon?:number;category?:string;status?:string;pay?:string;schedule?:string;experience?:string;skills?:string;saved?:number;id:number;owner:string;kind:string;title:string;detail:string;city:string;photo:number;resume:number;applied:number};
-type Person={publicEmail?:string;businessEmail?:string;followerCount?:number;followingCount?:number;saved?:number;avatar?:string;id:string;name:string;following:number;follower:number};
+type Entry={publicId?:string;extra?:string;active?:number;archived?:number;radar?:number;boostUntil?:number;contactPhone?:string;whatsapp?:string;hrNote?:string;headline?:string;certificates?:string;achievements?:string;resumePublic?:number;individual?:number;visible?:number;projects?:string;availability?:string;lat?:number;lon?:number;category?:string;status?:string;pay?:string;schedule?:string;experience?:string;skills?:string;saved?:number;id:number;owner:string;kind:string;title:string;detail:string;city:string;photo:number;resume:number;applied:number};
+type Person={publicId?:string;publicEmail?:string;businessEmail?:string;followerCount?:number;followingCount?:number;saved?:number;avatar?:string;id:string;name:string;following:number;follower:number};
 type PlanState={tier:'free'|'plus'|'pro';period?:string;hours:number;limits:Record<string,number>;used:Record<string,number>;reset:number;ends?:number;cancelled?:boolean;contacts?:string[];
   activity?:{actor:string;entry:number;kind:string;stamp:number}[];stats?:{visitors:number;followers:number;applications:number};performance?:{title:string;saves:number;applications:number}[]};
 type Board={customCategories?:string[];mutual?:boolean;account?:{preferred?:number;public_email:string;business_email:string;details:string};premium?:PlanState;offers?:{entry:number;buyer:string;owner:string;title:string;amount:number;status:string}[];contacts?:RecruiterContact[];outreach?:boolean;lifetime?:boolean;appliedJobs?:AppliedJob[];applicationHistory?:ApplicationEvent[];available?:number;talent?:Talent[];folders?:Record<string,string>;unread?:{actor:string}[];archived?:{id:number;title:string}[];canMessage:boolean;companies:Record<string,Company>;events:{id:number;actor:string;action:string;job:number;seen:number;created:string;profileId?:number;route?:string}[];courses:number;me:string;people:Person[];entries:Entry[];
@@ -303,8 +304,8 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   const network=inbox||['connections','followers','following-list'].includes(base);
   const mine=(product&&!allProducts)||['listings','employer','my-skill-listings'].includes(base);
   const shown=entries.filter(e=>e.kind===kind&&(!category||e.category===category)&&(base!=='applications'||e.applied)&&(base!=='saved-jobs'||e.saved)&&(!mine||e.owner===me)&&(base!=='listings'||!listing||listing==='new'||String(e.id)===listing)&&
-    (!(base==='radar'||home||category||base==='search')||e.city.trim().toLowerCase()===demo.city.toLowerCase()||(base!=='radar'&&e.city.toLowerCase()==='remote'))&&
-    [e.title,e.detail,e.city,employer(e),e.skills||''].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+    (isPublicId(search)||!(base==='radar'||home||category||base==='search')||e.city.trim().toLowerCase()===demo.city.toLowerCase()||(base!=='radar'&&e.city.toLowerCase()==='remote'))&&
+    smartMatch(search,[e.title,e.detail,e.city,employer(e),e.skills],[e.publicId]));
   const newEntry=(city:string):Entry=>({id:0,title:'',detail:'',city,kind,visible:kind==='profile'?1:undefined,owner:me,photo:0,resume:0,applied:0,
     individual:company?0:1,category:category||'other',...centerOf(city)});
   const limited=member&&!data.canMessage&&profiles.length>0;
@@ -468,14 +469,14 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   const manage=(id:number)=>router.push({pathname:'/',params:{screen:'listings',listing:String(id)}});
   const viewCompany=(id:string)=>router.push({pathname:'/',params:{screen:'company-public',listing:id}});
   if(base==='search'&&!editing&&!companyMode){
-    const jobItems=entries.filter(e=>e.kind==='job').map(e=>({id:String(e.id),title:e.title,subtitle:(e.boostUntil?'Boosted · ':'')+employer(e),city:e.city,description:e.detail,skills:e.skills,experience:e.experience,pay:e.pay,image:e.individual?undefined:companies[e.owner]?.logo,detail:()=>open(e.id),
+    const jobItems=entries.filter(e=>e.kind==='job').map(e=>({id:String(e.id),publicId:e.publicId,title:e.title,subtitle:(e.boostUntil?'Boosted · ':'')+employer(e),city:e.city,description:e.detail,skills:e.skills,experience:e.experience,pay:e.pay,image:e.individual?undefined:companies[e.owner]?.logo,detail:()=>open(e.id),
       label:e.owner===me?'View applications':e.applied?'Track application':'Apply now',
       action:()=>e.owner===me?manage(e.id):e.applied?track(e.id):router.push({pathname:'/',params:{screen:'job',listing:String(e.id)+':apply'}})}));
     const items:DirectoryGroups={
       Jobs:jobItems,
-      Companies:Object.entries(companies).map(([id,org])=>({id,title:org.name,subtitle:(org.headline||'Hiring')+' · '+org.industry,city:org.city,description:org.about,image:org.logo,availability:entries.filter(e=>e.owner===id&&e.kind==='job'&&!e.individual).length+' open jobs',detail:()=>viewCompany(id)})),
-      'Job seekers':(data.talent||[]).filter(t=>listing!=='open'||t.available!==0&&t.looking!==0).map(t=>({id:t.owner+':'+t.profileId,title:t.title,subtitle:name(t.owner),city:t.city,description:t.detail,skills:t.skills,experience:t.experience,saved:!!people.find(p=>p.id===t.owner)?.saved,bookmark:t.owner===me?undefined:()=>{const saved=people.find(p=>p.id===t.owner)?.saved;void save(saved?'unsave-person':'save-person',saved?'Profile removed':'Profile saved',0,{peer:t.owner})},availability:t.available===0?'Availability paused':t.headline||t.availability||'Open to work',image:people.find(p=>p.id===t.owner)?.avatar?.startsWith('data:')?people.find(p=>p.id===t.owner)?.avatar:undefined,detail:()=>visit(t.owner+':'+t.profileId)})),
-      Freelancers:entries.filter(e=>e.kind==='skill').map(e=>({id:String(e.id),title:e.title,subtitle:(e.boostUntil?'Boosted · ':'')+name(e.owner),city:e.city,description:e.detail,skills:e.skills,experience:e.experience,pay:e.pay,detail:()=>visit(e.owner)})),
+      Companies:Object.entries(companies).map(([id,org])=>({id,publicId:org.publicId,title:org.name,subtitle:(org.headline||'Hiring')+' · '+org.industry,city:org.city,description:org.about,image:org.logo,availability:entries.filter(e=>e.owner===id&&e.kind==='job'&&!e.individual).length+' open jobs',detail:()=>viewCompany(id)})),
+      'Job seekers':(data.talent||[]).filter(t=>listing!=='open'||t.available!==0&&t.looking!==0).map(t=>({id:t.owner+':'+t.profileId,publicId:t.publicId,userId:people.find(p=>p.id===t.owner)?.publicId,title:t.title,subtitle:name(t.owner),city:t.city,description:t.detail,skills:t.skills,experience:t.experience,saved:!!people.find(p=>p.id===t.owner)?.saved,bookmark:t.owner===me?undefined:()=>{const saved=people.find(p=>p.id===t.owner)?.saved;void save(saved?'unsave-person':'save-person',saved?'Profile removed':'Profile saved',0,{peer:t.owner})},availability:t.available===0?'Availability paused':t.headline||t.availability||'Open to work',image:people.find(p=>p.id===t.owner)?.avatar?.startsWith('data:')?people.find(p=>p.id===t.owner)?.avatar:undefined,detail:()=>visit(t.owner+':'+t.profileId)})),
+      Freelancers:entries.filter(e=>e.kind==='skill').map(e=>({id:String(e.id),publicId:e.publicId,title:e.title,subtitle:(e.boostUntil?'Boosted · ':'')+name(e.owner),city:e.city,description:e.detail,skills:e.skills,experience:e.experience,pay:e.pay,detail:()=>visit(e.owner)})),
     };
     return <Discovery items={items} headerSearch={headerSearch} onSearch={onSearch} initialGroup={listing==='open'||route==='candidates'||listing==='candidates'?'Job seekers':listing==='companies'?'Companies':listing==='freelancers'?'Freelancers':'Jobs'} city={demo.city} applied={()=>go('applications')} saved={()=>go('saved-jobs')}/>;
   }
@@ -806,7 +807,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
           <TextInput style={s.input} accessibilityLabel="Search people" value={search} placeholder="Search people or companies" onChangeText={filter}/>
           <View style={s.row}><Button label="Companies" primary={tab==='companies'} onPress={()=>filterPeople(tab==='companies'?'everyone':'companies')}/>
           <Button label={'Saved profiles · '+savedPeople.length} primary={tab==='saved'} onPress={()=>filterPeople(tab==='saved'?'everyone':'saved')}/></View>
-          {tab==='companies'?Object.entries(companies).filter(([,org])=>org.name.toLowerCase().includes(search.toLowerCase())).map(([id,org])=><Pressable accessibilityRole="button" key={id} onPress={()=>router.push({pathname:'/',params:{screen:'company-public',listing:id}})} style={[s.row,{paddingVertical:12,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
+          {tab==='companies'?Object.entries(companies).filter(([,org])=>smartMatch(search,[org.name,org.industry,org.city],[org.publicId])).map(([id,org])=><Pressable accessibilityRole="button" key={id} onPress={()=>router.push({pathname:'/',params:{screen:'company-public',listing:id}})} style={[s.row,{paddingVertical:12,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
             <Image source={{uri:org.logo}} style={{width:46,height:46}}/><View style={{flex:1}}><Text style={s.section}>{org.name}</Text><Text style={s.muted}>{org.headline||'Hiring'} · {org.industry} · {org.city}</Text></View><Text>›</Text>
           </Pressable>):visiblePeople.map(person)}
           {tab!=='companies'&&!visiblePeople.length&&<EmptyState kind="people" title={search?'No matches':tab==='saved'?'No saved profiles':tab==='following'?'You’re not following anyone yet':tab==='followers'?'No followers yet':'No other members yet'}
