@@ -317,7 +317,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
         <Text style={[s.title,{flex:1}]}>Swaan Plus & Pro</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close plans" onPress={()=>setPlans(false)} style={{padding:8}}><Text style={{fontSize:21}}>×</Text></Pressable>
       </View>
-      <ScrollView contentContainerStyle={{paddingHorizontal:18,paddingBottom:24}}><PremiumDetails/></ScrollView>
+      <ScrollView contentContainerStyle={{paddingHorizontal:18,paddingBottom:24}}>{plans&&<PremiumDetails onExplore={()=>{setPlans(false);go('home');}}/>}</ScrollView>
     </Panel>
     {!plans&&!auth&&!admin&&<SideMenu plans={()=>{setDrawer(false);setPlans(true);}} open={drawer} close={()=>setDrawer(false)} base={base} go={go}/>}
   </SafeAreaView>;
