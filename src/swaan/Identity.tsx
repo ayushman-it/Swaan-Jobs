@@ -82,7 +82,7 @@ export function AvatarSetup({name,value,change,upload,deviceOnly=false}:{name:st
     </View></Panel>
   </View>;
 }
-export type Talent={looking?:number;featured?:number;boosted?:number;headline?:string;certificates?:string;profileId?:number;available?:number;owner:string;title:string;city:string;detail:string;availability:string;projects:string;schedule:string;experience:string;skills:string;premium:number;achievements?:string;resumePublic?:number};
+export type Talent={publicId?:string;looking?:number;featured?:number;boosted?:number;headline?:string;certificates?:string;profileId?:number;available?:number;owner:string;title:string;city:string;detail:string;availability:string;projects:string;schedule:string;experience:string;skills:string;premium:number;achievements?:string;resumePublic?:number};
 function CareerSection({label,body,experience=false}:{label:string;body:string;experience?:boolean}){
   const [expanded,set]=useState(true);
   return <View style={[s.card,{gap:10}]}>
@@ -125,7 +125,7 @@ export function Career({profile,manage}:{profile:Talent;manage?:()=>void}){
   return <View style={{gap:10}}>
     <View style={s.card}>
       <Text style={{color:'#176349',fontWeight:'700',fontSize:12}}>● {profile.available===0?'Availability paused':profile.headline||'Open for work'}</Text>
-      <Text style={s.title}>{profile.title}</Text>
+      <Text style={s.title}>{profile.title}</Text>{profile.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{profile.publicId}</Text>}
       <Text style={s.muted}>{[profile.city,profile.available===0?'':profile.availability,profile.schedule].filter(Boolean).join(' · ')}</Text>
     </View>
     <View style={{flexDirection:'row',backgroundColor:'white'}}>
