@@ -66,7 +66,8 @@ test('PHP preview isolates sessions and accepts only bounded demo values', async
   assert.equal((await course('GET',id)).status,401);
   assert.equal((await call('PUT',cookie,sample)).status,401);
   assert.equal((await (await call('GET',cookie)).json()).state,null);
-  const again=await call('POST',cookie,{email:'demo@swaanjobs.test',password:testPassword});
+  const again=await call('POST',cookie,{email:'preview-test@example.test',password:testPassword});
+  assert.equal(again.status,200);
   assert.deepEqual((await again.json()).state,sample);
   cookie=again.headers.get('set-cookie').split(';')[0];
   assert.equal((await (await course('GET')).json()).courses[0].id,id);
