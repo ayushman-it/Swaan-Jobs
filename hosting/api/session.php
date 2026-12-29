@@ -119,7 +119,7 @@ if ($method === 'POST') {
         $login=$db->prepare('SELECT id,password_hash FROM accounts WHERE email=?');
         $login->execute([$email]);
         $row=$login->fetch();
-        if (!$row || !password_verify($pass,$row['password_hash'])) respond(401,['error'=>'Incorrect email or password']);
+        if (!$row || ($row['id']==='demo'&&!testMailbox()) || !password_verify($pass,$row['password_hash'])) respond(401,['error'=>'Incorrect email or password']);
         $id=$row['id'];
     }
     }
