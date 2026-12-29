@@ -64,7 +64,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
         await requestCode(email,codeLogin?'login':signup?'signup':'reset');
         change(old=>({...old,'Verification code':''}));
         form.reset();setSent(true);count(60);
-        notify({message:'Check your email for a 6-digit verification code.'});return;
+        notify({message:'Check your email for a 6-digit verification code. If you can’t find it, check Spam or Junk.'});return;
       }
       if(codeLogin){
         if(!sent)return;
@@ -131,6 +131,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
           </Pressable>
         </View>
         <Text style={s.muted}>We sent a 6-digit verification code to <Text style={{fontWeight:'700',color:'#151515'}}>{email}</Text>. Enter it within 10 minutes.</Text>
+        <View style={{flexDirection:'row',alignItems:'flex-start',gap:8,backgroundColor:'#F0F5DE',padding:10}}><AuthIcon name="mail" size={18}/><Text style={{flex:1,fontSize:12,lineHeight:18,color:'#404435'}}>Can't find the email? Check your Spam or Junk folder too. Mark it as not spam if you find it there.</Text></View>
         {modalFields.map((key,i)=>{
           const pass=/password/i.test(key),code=key==='Verification code';
           return <View key={key} style={{gap:6}}>
