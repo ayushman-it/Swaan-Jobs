@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from 'react';
 import {Text,View,ScrollView,TextInput,Pressable,Linking,Share,Platform,StyleSheet,useWindowDimensions} from 'react-native';
-import {router} from 'expo-router';
+import {router,useLocalSearchParams} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Image} from 'expo-image';
 import {StreetMap} from '@/swaan/StreetMap';
@@ -23,11 +23,13 @@ function sampleWorkers(p:Point):Worker[]{return ['electrician','plumber','driver
 function Glyph({index}:{index:number}){return <Image style={{width:20,height:20}} source={{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.6" stroke-linejoin="round"><path d="'+([...paths,...extraPaths][index]||extraPaths[3])+'"/></svg>')}}/>}
 export default function LocalGigs(){
  const {signedIn,demo}=useSession();
+ const params=useLocalSearchParams<{page?:string}>();
  const {height:windowHeight}=useWindowDimensions();
- const [page,setPage]=useState<Page>('home'),[category,setCategory]=useState(categories[0]),[city,setCity]=useState(''),[area,setArea]=useState(''),[phone,setPhone]=useState(''),[query,setQuery]=useState('');
+ const [page,setPage]=useState<Page>(params.page==='bookings'?'bookings':params.page==='dashboard'?'dashboard':'home'),[category,setCategory]=useState(categories[0]),[city,setCity]=useState(''),[area,setArea]=useState(''),[phone,setPhone]=useState(''),[query,setQuery]=useState('');
  const [point,setPoint]=useState<Point|null>(null),[radius,setRadius]=useState(5),[workers,setWorkers]=useState<Worker[]>([]),[selected,setSelected]=useState<Worker|null>(null),[message,setMessage]=useState(''),[online,setOnline]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[searched,setSearched]=useState(false);
  const [name,setName]=useState(''),[skills,setSkills]=useState(''),[qualification,setQualification]=useState(''),[experience,setExperience]=useState(''),[about,setAbout]=useState(''),[workType,setWorkType]=useState('Part-time'),[verification,setVerification]=useState('required'),[saved,setSaved]=useState(false);
  const [price,setPrice]=useState(''),[priceUnit,setPriceUnit]=useState('visit'),[discovery,setDiscovery]=useState('all'),[searchCity,setSearchCity]=useState(''),[searchArea,setSearchArea]=useState('');
+ useEffect(()=>{if(params.page==='bookings'||params.page==='dashboard')setPage(params.page);},[params.page]);
  const [preview,setPreview]=useState(true);
  const [savedWorkers,setSavedWorkers]=useState<string[]>([]);
  const workerKey=(w:Worker)=>w.publicId||('demo:'+w.name);
