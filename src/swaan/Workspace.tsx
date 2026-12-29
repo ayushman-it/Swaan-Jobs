@@ -239,7 +239,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     {!!plan?.hours&&<View accessibilityRole="tablist" style={{flexDirection:'row',backgroundColor:'#F5F6F1'}}>
       {(['Benefits','Usage','Insights'] as const).map(tab=><Pressable accessibilityRole="tab" accessibilityState={{selected:planTab===tab}} key={tab} onPress={()=>{setPlanTab(tab);askCancel(false)}} style={{flex:1,minHeight:42,alignItems:'center',justifyContent:'center',backgroundColor:planTab===tab?'#D5F542':'transparent'}}><Text style={{fontWeight:'600'}}>{tab}</Text></Pressable>)}
     </View>}
-    {(!plan?.hours||planTab==='Benefits')&&<PremiumDetails active={data?.canMessage}/>}
+    {(!plan?.hours||planTab==='Benefits')&&<PremiumDetails active={data?.canMessage} onExplore={()=>showGate('')}/>}
     {!!plan?.hours&&planTab==='Usage'&&<View style={{gap:12}}>
       <Text style={s.section}>Swaan {plan.tier==='pro'?'Pro':'Plus'} · {plan.period}</Text>
       <Text style={s.muted}>Monthly usage · {plan.reset===plan.ends?'Term ends':'Resets'} {new Date(plan.reset*1000).toLocaleDateString()}</Text>
@@ -522,8 +522,8 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       </View>
       {!primary&&<Text style={s.muted}>Publish a job profile to appear in Explore.</Text>}
       </View>
-      <Pressable accessibilityRole="button" onPress={()=>showGate('Swaan Plus & Pro')} style={[s.row,{backgroundColor:'#151515',padding:14}]}>
-        <Text style={{color:'#D5F542',fontWeight:'700',flex:1}}>★ {data.lifetime?'Lifetime Premium':data.canMessage?(plan?.tier==='pro'?'Swaan Pro':'Swaan Plus'):'Swaan Premium'}</Text>
+      <Pressable accessibilityRole="button" onPress={()=>showGate('Swaan Free Access')} style={[s.row,{backgroundColor:'#151515',padding:14}]}>
+        <Text style={{color:'#D5F542',fontWeight:'700',flex:1}}>★ {'Everything is free'}</Text>
         <Text style={{color:'white'}}>View benefits ›</Text></Pressable>
       {!!data.offers?.length&&<View style={s.card}><Text style={s.section}>Skill offers</Text>
         {data.offers.map(o=><View key={o.entry+o.buyer} style={{gap:8,paddingVertical:8}}>
