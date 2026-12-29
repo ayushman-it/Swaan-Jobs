@@ -816,7 +816,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       <CategoryGrid go={go}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Nearby Services" onPress={()=>router.push('/local-gigs')} style={{flexDirection:'row',alignItems:'center',gap:10,padding:10,backgroundColor:'#F0F8D3',borderWidth:1,borderColor:'#DCE9A6',borderRadius:0}}>
         <Image source={require('../../assets/swaan/27fdead8b4f295c9.svg')} style={{width:26,height:26}} contentFit="contain"/>
-        <View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#151515'}}>Nearby Services</Text><Text style={{fontSize:12,color:'#454545'}}>Drivers · Electricians · Plumbers · Engineers</Text></View><Text style={{fontSize:22,color:'#151515'}}>→</Text>
+        <View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#151515'}}>Swaan Local</Text><Text style={{fontSize:12,color:'#454545'}}>Drivers · Electricians · Plumbers · Engineers</Text></View><Text style={{fontSize:22,color:'#151515'}}>→</Text>
       </Pressable>
       <View style={s.row}>
         <Pressable accessibilityRole="button" style={{flex:1}} onPress={()=>go('my-job-profiles')}>
