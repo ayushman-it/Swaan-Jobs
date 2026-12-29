@@ -7,7 +7,7 @@ import {StreetMap} from '@/swaan/StreetMap';
 import {api,useSession} from '@/swaan/session';
 import {s,Button,Logo} from '@/swaan/ui';
 type Point={lat:number;lon:number};
-type Worker=Point & {name:string;area:string;phone:string;distance:number;category:string;price:string;priceUnit:string;about:string;skills:string;experience:string;sample?:boolean;photo?:string;publicId?:string;city?:string;qualification?:string;workType?:string};
+type Worker=Point & {name:string;area:string;phone:string;distance:number|null;category:string;price:string;priceUnit:string;about:string;skills:string;experience:string;sample?:boolean;photo?:string;publicId?:string;city?:string;qualification?:string;workType?:string};
 type Page='home'|'list'|'map'|'detail'|'join'|'info'|'service'|'consent'|'dashboard'|'bookings';
 const categories=['electrician','plumber','driver','carpenter','ac service','appliance repair','painter','engineer','it support','part-time'];
 const paths=['M13 2L4 14h7l-1 8 10-12h-7z','M14 6l4-4 4 4-4 4-3-1-9 11-4-4 11-9z','M3 15V9l3-5h12l3 5v6H3zM5 15v4m14-4v4M3 10h18','M3 6l5-4 8 6-3 3-3-2-6 13-4-2 7-13z'];
@@ -18,11 +18,9 @@ const synonyms:Record<string,string>={electrician:'electric electrical wiring wi
 function nearWord(a:string,b:string){if(a===b||b.includes(a))return true;if(a.length<4||Math.abs(a.length-b.length)>2)return false;let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=next;}return prev[b.length]<=(a.length>=7?2:1);}
 function matchSearch(q:string,value:string){const query=q.trim().toLowerCase();if(!query)return true;if(query.startsWith('swl-'))return value.toLowerCase().split(/\s+/).includes(query);const words=value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);return query.split(/\s+/).every(token=>words.some(w=>nearWord(token,w)));}
 
-const samplePortrait=(i:number)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="'+['#e6e9df','#e1e7ed','#eee4d9'][i]+'"/><path d="M5 64Q8 43 32 43T59 64" fill="'+['#35443b','#40566c','#69523e'][i]+'"/><ellipse cx="32" cy="28" rx="15" ry="19" fill="#b9815e"/><path d="M17 26Q12 4 32 5Q51 5 47 27L40 16Q27 23 17 26" fill="#29241f"/><path d="M24 38Q32 43 40 38" stroke="#53382c" fill="none"/><circle cx="26" cy="28" r="1.6"/><circle cx="38" cy="28" r="1.6"/></svg>');
-function sampleWorkers(p:Point):Worker[]{return ['electrician','plumber','driver'].map((category,i)=>({name:['Ravi Kumar','Amit Verma','Suresh Yadav'][i],category,area:'Demo service area',phone:'',distance:[0.7,1.1,1.5][i],lat:p.lat+[.005,-.007,.009][i],lon:p.lon+[.004,.007,-.01][i],price:['300','350','500'][i],priceUnit:i===2?'day':'visit',about:['Home wiring, switches and electrical repairs.','Tap, pipe and bathroom fixture repairs.','Local driving and flexible travel assistance.'][i],skills:['Wiring, repairs','Plumbing, installation','Local driving'][i],experience:['5 years','4 years','6 years'][i],sample:true,photo:samplePortrait(i)}));}
 function Glyph({index}:{index:number}){return <Image style={{width:20,height:20}} source={{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.6" stroke-linejoin="round"><path d="'+([...paths,...extraPaths][index]||extraPaths[3])+'"/></svg>')}}/>}
 export default function LocalGigs(){
- const {signedIn,demo}=useSession();
+ const {member:signedIn,demo}=useSession();
  const params=useLocalSearchParams<{page?:string}>();
  const {height:windowHeight}=useWindowDimensions();
  const [page,setPage]=useState<Page>(params.page==='bookings'?'bookings':params.page==='dashboard'?'dashboard':'home'),[category,setCategory]=useState(categories[0]),[city,setCity]=useState(''),[area,setArea]=useState(''),[phone,setPhone]=useState(''),[query,setQuery]=useState('');
@@ -30,9 +28,8 @@ export default function LocalGigs(){
  const [name,setName]=useState(''),[skills,setSkills]=useState(''),[qualification,setQualification]=useState(''),[experience,setExperience]=useState(''),[about,setAbout]=useState(''),[workType,setWorkType]=useState('Part-time'),[verification,setVerification]=useState('required'),[saved,setSaved]=useState(false);
  const [price,setPrice]=useState(''),[priceUnit,setPriceUnit]=useState('visit'),[discovery,setDiscovery]=useState('all'),[searchCity,setSearchCity]=useState(''),[searchArea,setSearchArea]=useState('');
  useEffect(()=>{if(params.page==='bookings'||params.page==='dashboard')setPage(params.page);},[params.page]);
- const [preview,setPreview]=useState(true);
  const [savedWorkers,setSavedWorkers]=useState<string[]>([]);
- const workerKey=(w:Worker)=>w.publicId||('demo:'+w.name);
+ const workerKey=(w:Worker)=>w.publicId||w.name+':'+w.category;
  const [reviews,setReviews]=useState<{total:number;average:number|null;reviews:{id:string;rating:number;comment:string;name:string;created:number}[];bookings:{id:string;status:string;reviewed:number}[]}|null>(null);
  const [bookings,setBookings]=useState<{id:string;status:string;category:string;note:string;role:string;peerName:string}[]>([]);
  const [note,setNote]=useState(''),[rating,setRating]=useState(5),[comment,setComment]=useState('');
@@ -44,8 +41,7 @@ export default function LocalGigs(){
  useEffect(()=>{if(page==='detail'&&selected)void loadReviews(selected);if(page==='bookings')void loadBookings();},[page,selected?.publicId]);
 
  async function shareWorker(w:Worker){try{await Share.share({message:(w.sample?'Demo profile · ':'')+w.name+' · '+title(w.category)+' on Swaan Local\nhttps://swaanjobs.cuboidsoft.in/local-gigs'});}catch{setMessage('Sharing is unavailable on this device.');}}
- const demoVisible=preview&&workers.length===0;
- const shown=(demoVisible?sampleWorkers(point||{lat:22.0797,lon:82.1391}).filter(w=>(discovery==='all'||w.category===discovery)&&w.distance<=radius):workers).filter(w=>matchSearch(query,[w.publicId,w.name,w.category,w.area,w.city,w.skills,w.about,synonyms[w.category]].filter(Boolean).join(' ')));
+ const shown=workers.filter(w=>matchSearch(query,[w.publicId,w.name,w.category,w.area,w.city,w.skills,w.about,synonyms[w.category]].filter(Boolean).join(' ')));
  const seq=useRef(0),pending=useRef(false);
  async function request(cat:string,params:Record<string,string>,body?:object){
   const q=new URLSearchParams({gigs:'1',category:cat,...params});
@@ -66,7 +62,9 @@ export default function LocalGigs(){
   if(Platform.OS!=='web'||!navigator.geolocation){reject(new Error('Location is available in the web app.'));return;}
   navigator.geolocation.getCurrentPosition(p=>{const v={lat:p.coords.latitude,lon:p.coords.longitude};setPoint(v);resolve(v);},()=>reject(new Error('Allow location access and retry.')),{enableHighAccuracy:true,timeout:15000});
  });}
+ async function lookup(){if(busy)return;setBusy(true);setMessage('');try{const d=await request('all',{lookup:query.trim().toUpperCase()});setSelected(d.worker);go('detail');}catch(e){setMessage(String(e));}finally{setBusy(false);}}
  async function search(cat=discovery,km=radius){
+  if(/^SWL-[A-F0-9]{16}$/i.test(query.trim())){await lookup();return;}
   const id=++seq.current;setBusy(true);setMessage('');setWorkers([]);setSelected(null);setSearched(false);
   try{const p=point||await locate();const data=await request(cat,{city:searchCity.trim(),area:searchArea.trim(),lat:String(p.lat),lon:String(p.lon),radius:String(km)});if(id===seq.current){setWorkers(data.workers);setSearched(true);}}catch(e){if(id===seq.current)setMessage(String(e));}finally{if(id===seq.current)setBusy(false);}
  }
@@ -78,7 +76,7 @@ export default function LocalGigs(){
   }catch(e){setOnline(false);setMessage(String(e));}finally{pending.current=false;if(!quiet)setBusy(false);}
  }
  useEffect(()=>{if(!online)return;const t=setInterval(()=>void availability(true,true),60000);return()=>clearInterval(t);},[online,category,city,area,phone,point,consent]);
- function call(w:Worker){if(w.sample){setMessage('Demo call: no real phone number is connected.');return;}void Linking.openURL('tel:+91'+w.phone).catch(()=>setMessage('Calling is not available on this device.'));}
+ function call(w:Worker){if(!/^[6-9][0-9]{9}$/.test(w.phone)){setMessage('This professional is currently unavailable for calls.');return;}void Linking.openURL('tel:+91'+w.phone).catch(()=>setMessage('Calling is not available on this device.'));}
  function back(){if(page==='home'){router.back();return;}go(({list:'home',map:'home',detail:'home',join:'home',info:'join',service:'info',consent:'service',dashboard:'home',bookings:'home'} as const)[page]);}
  
  useEffect(()=>{if(signedIn&&page==='home')void search(discovery);},[signedIn,page]);
@@ -90,22 +88,22 @@ export default function LocalGigs(){
  <ScrollView contentContainerStyle={[g.content,page==='home'&&{paddingHorizontal:0,paddingTop:8}]} keyboardShouldPersistTaps="handled">
  {page==='home'&&<>
  <View style={{paddingHorizontal:12,gap:8}}>
- <TextInput accessibilityLabel="Search services" style={s.input} placeholder="Search name, service or professional ID" value={query} onChangeText={setQuery}/>
+ <TextInput accessibilityLabel="Search services" style={s.input} placeholder="Search name, service or professional ID" value={query} onChangeText={setQuery} onSubmitEditing={()=>void search()}/>{/^SWL-[A-F0-9]{16}$/i.test(query.trim())&&<Button label="Find professional by ID" onPress={()=>void lookup()}/> }
  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:6}}>
  {['all',...categories].filter(v=>v==='all'||matchSearch(query,v+' '+(synonyms[v]||''))).map(v=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:discovery===v}} style={[g.chip,{backgroundColor:discovery===v?'#D5F542':'white',minHeight:44,minWidth:52,paddingHorizontal:7,paddingVertical:4,alignItems:'center',justifyContent:'center',gap:3}]} onPress={()=>{setDiscovery(v);void search(v);}}>{v!=='all'&&<Glyph index={categories.indexOf(v)}/>}<Text style={{fontSize:11,fontWeight:'600'}}>{v==='all'?'All':title(v)}</Text></Pressable>)}
  </ScrollView></View>
  <View style={{height:Math.max(230,Math.min(360,windowHeight*.36)),backgroundColor:'#F0F2EB'}}>{point?<StreetMap professionalMode city={demo.city} initial={point} jobs={shown.map((w,i)=>({id:i+1,title:w.name,company:title(w.category),pay:w.distance+' km',lat:w.lat,lon:w.lon}))} open={id=>setSelected(shown[id-1]||null)}/>:<View style={{padding:16,gap:8}}><Text style={s.section}>Find professionals near you</Text><Button label="Enable location" onPress={()=>void search(discovery)}/></View>}</View>
  <View style={{paddingHorizontal:12,gap:8}}>
- <View style={s.row}><Text style={[s.section,{flex:1}]}>{busy?'Finding professionals…':searched||demoVisible?shown.length+(demoVisible?' demo professionals':' professionals nearby'):'Nearby professionals'}</Text><Pressable onPress={()=>go('list')}><Text style={{fontWeight:'700',fontSize:13}}>List view →</Text></Pressable></View>
+ <View style={s.row}><Text style={[s.section,{flex:1}]}>{busy?'Finding professionals…':searched?shown.length+' professionals nearby':'Nearby professionals'}</Text><Pressable onPress={()=>go('list')}><Text style={{fontWeight:'700',fontSize:13}}>List view →</Text></Pressable></View>
  <View style={s.row}><Text style={[s.muted,{flex:1}]}>Search radius</Text>{[1,3,5,10,25].map(k=><Pressable key={k} style={[g.chip,{paddingHorizontal:7,backgroundColor:k===radius?'#D5F542':'white'}]} onPress={()=>{setRadius(k);void search(discovery,k);}}><Text style={{fontSize:11}}>{k} km</Text></Pressable>)}</View>
  {selected?workerCard(selected,0):shown.length?shown.slice(0,3).map(workerCard):searched?<Text style={s.muted}>No available professionals within {radius} km. Try a larger radius.</Text>:null}
- <Pressable accessibilityRole="button" onPress={()=>{setSelected(null);setPreview(!preview);}} style={{paddingVertical:8}}><Text style={{fontSize:12,fontWeight:'700'}}>{preview?'Hide demo profiles':'Show demo profiles'}</Text></Pressable>{demoVisible&&<Text style={s.muted}>Sample profiles and locations only. No real calls.</Text>}<Button icon="calendar" label="My bookings" onPress={()=>go('bookings')}/><Button primary label={saved?'My services':'Offer your service'} onPress={()=>go(saved?'dashboard':'join')}/>
+ <Button icon="calendar" label="My bookings" onPress={()=>go('bookings')}/><Button primary label={saved?'My services':'Offer your service'} onPress={()=>go(saved?'dashboard':'join')}/>
  </View></>}
  {(page==='list'||page==='map')&&<><View style={s.row}><Text style={[s.section,{flex:1}]}>Near {searchCity||'your location'}</Text><Button label={page==='list'?'Map':'List'} onPress={()=>setPage(page==='list'?'map':'list')}/></View><TextInput style={s.input} placeholder="Name, service or professional ID" value={query} onChangeText={setQuery}/><TextInput style={s.input} placeholder="City (optional)" value={searchCity} onChangeText={setSearchCity}/><TextInput style={[s.input,{borderRadius:0,minHeight:42,paddingVertical:8}]} placeholder="Area (optional)" value={searchArea} onChangeText={setSearchArea}/><View style={g.grid}>{[1,3,5,10,25].map(k=><Pressable key={k} onPress={()=>{setRadius(k);void search(discovery,k);}} style={[g.chip,{backgroundColor:k===radius?'#D5F542':'white'}]}><Text>{k} km</Text></Pressable>)}</View><Button primary label={busy?'Searching…':'Refresh nearby results'} onPress={()=>{if(!busy)void search();}}/>{searched&&<Text style={s.muted}>{shown.length} professionals found · nearest first</Text>}{page==='map'&&point&&<View style={{height:360}}><StreetMap professionalMode key={JSON.stringify([point,shown])} city={searchCity||demo.city} initial={point} jobs={shown.map((w,i)=>({id:i+1,title:w.name,company:w.area,pay:w.distance+' km',lat:w.lat,lon:w.lon}))} open={id=>setSelected(shown[id-1]||null)}/></View>}{page==='map'&&selected?workerCard(selected,0):page==='list'&&shown.map(workerCard)}{searched&&!shown.length&&<Text style={s.muted}>No available professionals. Try a larger radius or check again later.</Text>}</>}
  {page==='detail'&&selected&&<>
  <View style={[s.card,{borderWidth:1,borderColor:'#E4E6DF',gap:10}]}>
- <View style={[s.row,{alignItems:'flex-start'}]}><View style={[g.avatar,{width:58,height:58}]}>{selected.photo?<Image source={{uri:selected.photo}} style={{width:58,height:58}} contentFit="cover"/>:<Text style={s.title}>{selected.name.slice(0,1)}</Text>}</View><View style={{flex:1,gap:3}}><Text style={s.title}>{selected.name}</Text><Text style={s.section}>{title(selected.category)}</Text><Text style={s.muted}>{[selected.area,selected.city].filter(Boolean).join(' · ')}</Text></View><View style={g.highlight}><Text style={s.section}>{selected.distance} km</Text></View></View>
- <View style={g.grid}>{(selected.sample?['Demo profile']:['ID verified','Available at search']).map(v=><View key={v} style={[g.highlight,{padding:6}]}><Text style={{fontSize:11,fontWeight:'700'}}>{v}</Text></View>)}</View>
+ <View style={[s.row,{alignItems:'flex-start'}]}><View style={[g.avatar,{width:58,height:58}]}>{selected.photo?<Image source={{uri:selected.photo}} style={{width:58,height:58}} contentFit="cover"/>:<Text style={s.title}>{selected.name.slice(0,1)}</Text>}</View><View style={{flex:1,gap:3}}><Text style={s.title}>{selected.name}</Text><Text style={s.section}>{title(selected.category)}</Text><Text style={s.muted}>{[selected.area,selected.city].filter(Boolean).join(' · ')}</Text></View><View style={g.highlight}><Text style={s.section}>{selected.distance==null?'By ID':selected.distance+' km'}</Text></View></View>
+ <View style={g.grid}>{(selected.sample?['Demo profile']:['ID verified',selected.phone?'Available at search':'Offline']).map(v=><View key={v} style={[g.highlight,{padding:6}]}><Text style={{fontSize:11,fontWeight:'700'}}>{v}</Text></View>)}</View>
  {selected.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>Professional ID: {selected.publicId}</Text>}
  <View style={s.row}><View style={{flex:1}}><Button icon="calendar" primary label="Book service" onPress={()=>{if(selected.sample)setMessage('Demo profile cannot be booked.');else setMessage('Describe the service needed in the booking section below.');}}/></View><View style={{flex:1}}><Button icon="phone" label="Call now" onPress={()=>call(selected)}/></View></View>
  <View style={s.row}><View style={{flex:1}}><Button icon={savedWorkers.includes(workerKey(selected))?'check':'bookmark'} label={savedWorkers.includes(workerKey(selected))?'Saved':'Save'} onPress={()=>{const k=workerKey(selected);setSavedWorkers(old=>old.includes(k)?old.filter(v=>v!==k):[...old,k]);}}/></View><View style={{flex:1}}><Button icon="share" label="Share" onPress={()=>void shareWorker(selected)}/></View></View></View>
