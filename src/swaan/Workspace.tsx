@@ -816,7 +816,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     </>:<>
       {home?<><View style={{gap:5}}>
         <Text style={s.muted}>Good {new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}, {name(me).split(' ')[0]}</Text>
-        <HomeHeadline/><Button primary label="Ask Swaan AI" onPress={()=>router.push('/assistant')}/>
+        <HomeHeadline/>
       </View><View style={s.row}>
         <View style={{flex:1}}><Button primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
         <View style={{flex:1}}><Button dark icon="post" label="Post a vacancy" onPress={create}/></View>
