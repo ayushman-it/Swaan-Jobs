@@ -20,7 +20,7 @@ import {JobDetail} from './JobDetail';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useFocusEffect} from 'expo-router';
 import {CertificateList,CertificatesEditor,parseCertificates,Setting,FileChoice,MoreFields,complete,readDetails,generate} from './ProfileTools';
-import {Linking,AppState,Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
+import {Animated,AccessibilityInfo,Linking,AppState,Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {api,changePassword,deleteAccount,initial,useSession} from './session';
 import {ShareApp,PremiumDetails,Button,s,type Go} from './ui';
 
@@ -50,6 +50,14 @@ function Photo({id,version}:{id:number;version:number}){
     return ()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[id,version]);
   return src?<img src={src} alt="Profile" style={{width:84,height:84,borderRadius:0,objectFit:'cover'}}/>:null;
+}
+const homeHeadlines=[['Find your next opportunity','अपनी अगली नौकरी खोजें'],['Local professionals, one click away','प्लंबर, ड्राइवर और इलेक्ट्रीशियन खोजें'],['Your skills. Your earnings.','आपका हुनर, आपकी कमाई']] as const;
+function HomeHeadline(){
+ const [index,setIndex]=useState(0),[reduce,setReduce]=useState(true);
+ const opacity=useRef(new Animated.Value(1)).current;
+ useEffect(()=>{let active=true;void AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(active)setReduce(v);}).catch(()=>{});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',setReduce);return()=>{active=false;sub.remove();};},[]);
+ useEffect(()=>{if(reduce){opacity.setValue(1);return;}const timer=setInterval(()=>{Animated.timing(opacity,{toValue:0,duration:180,useNativeDriver:Platform.OS!=='web'}).start(({finished})=>{if(finished){setIndex(i=>(i+1)%homeHeadlines.length);Animated.timing(opacity,{toValue:1,duration:240,useNativeDriver:Platform.OS!=='web'}).start();}});},4000);return()=>{clearInterval(timer);opacity.stopAnimation();};},[reduce,opacity]);
+ return <View style={{gap:5}}><Animated.View style={{opacity,minHeight:78,justifyContent:'center',gap:3}}><Text accessibilityRole="header" style={s.title}>{homeHeadlines[index][0]}</Text><Text style={{fontSize:13,color:'#555'}}>{homeHeadlines[index][1]}</Text></Animated.View><View style={{flexDirection:'row',gap:5}}>{homeHeadlines.map((v,i)=><Pressable key={v[0]} accessibilityRole="button" accessibilityLabel={v[0]} accessibilityState={{selected:i===index}} onPress={()=>{opacity.stopAnimation();opacity.setValue(1);setIndex(i);}} style={{paddingVertical:6}}><View style={{width:i===index?24:10,height:3,backgroundColor:i===index?'#A6C51C':'#DADDD4'}}/></Pressable>)}</View></View>;
 }
 export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:string;go:Go;listing?:string;headerSearch?:string;onSearch?:(v:string)=>void}){
   const aliases:Record<string,string>={'candidates':'search','candidate':'candidate-public','withdraw-application':'applications','withdrawn':'applications','notifications-read':'alerts',applicants:'listings','manage-vacancy':'listings','application-details':'applications','saved-confirmation':'saved-jobs','company-public':'candidate-public','expert-public':'candidate-public','explore-categories':'home','explore-all-jobs':'search','profile-preferences':'profile','select-profile':'my-job-profiles','edit-skill-listing':'my-skill-listings','create-skill-listing':'my-skill-listings','vacancy':'listings','settings':'profile','global-settings':'profile'};
@@ -808,7 +816,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     </>:<>
       {home?<><View style={{gap:5}}>
         <Text style={s.muted}>Good {new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}, {name(me).split(' ')[0]}</Text>
-        <Text accessibilityRole="header" style={s.title}>Explore jobs and talent in {demo.city}</Text>
+        <HomeHeadline/>
       </View><View style={s.row}>
         <View style={{flex:1}}><Button primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
         <View style={{flex:1}}><Button dark icon="post" label="Post a vacancy" onPress={create}/></View>
