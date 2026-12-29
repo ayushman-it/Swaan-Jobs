@@ -44,6 +44,9 @@ function gigHandle(string $uid,string $method): never {
     $db->exec('DELETE FROM local_gig_setup WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)');
     $db->exec("CREATE TABLE IF NOT EXISTS local_gig_proofs (owner TEXT PRIMARY KEY, revision TEXT NOT NULL, mime TEXT NOT NULL, sealed BLOB NOT NULL, submitted INTEGER NOT NULL)");
     $db->exec('DELETE FROM local_gig_proofs WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)');
+    require_once __DIR__.'/local-bookings.php';
+    localBookingSchema($db);
+    if(isset($_GET['bookings'])) localBookingHandle($db,$uid,$method);
     if (isset($_GET['proof']) || isset($_GET['review'])) {
         $key=base64_decode((string)getenv('SWAAN_GIG_PROOF_KEY'),true);
         $reviewers=array_filter(array_map('trim',explode(',',(string)getenv('SWAAN_GIG_REVIEWERS'))));
@@ -146,10 +149,11 @@ function gigHandle(string $uid,string $method): never {
     $q->execute([$category,$category,$uid,$now-GIG_AVAILABILITY_TTL,$city,$city,$area,$area]);
     $out=[];
     foreach($q as $row){
+        if(localBlocked($db,$uid,$row['owner']))continue;
         $d=gigDistance($lat,$lon,(float)$row['lat'],(float)$row['lon']);
         if($d>$radius) continue;
         $details=json_decode($row['details'],true)?:[];
-        $out[]=['category'=>$row['category'],'price'=>$details['price']??'','priceUnit'=>$details['priceUnit']??'','about'=>$details['about']??'','skills'=>$details['skills']??'','experience'=>$details['experience']??'','name'=>$details['name']??$row['name'],'area'=>$row['area'],'phone'=>$row['phone'],'distance'=>round($d,1),'lat'=>round((float)$row['lat'],3),'lon'=>round((float)$row['lon'],3)];
+        $out[]=['publicId'=>localPublicId($db,$row['owner']),'city'=>$row['city'],'qualification'=>$details['qualification']??'','workType'=>$details['workType']??'','category'=>$row['category'],'price'=>$details['price']??'','priceUnit'=>$details['priceUnit']??'','about'=>$details['about']??'','skills'=>$details['skills']??'','experience'=>$details['experience']??'','name'=>$details['name']??$row['name'],'area'=>$row['area'],'phone'=>$row['phone'],'distance'=>round($d,1),'lat'=>round((float)$row['lat'],3),'lon'=>round((float)$row['lon'],3)];
     }
     usort($out,static fn($a,$b)=>$a['distance']<=>$b['distance']);
     respond(200,['workers'=>array_slice($out,0,50)]);
