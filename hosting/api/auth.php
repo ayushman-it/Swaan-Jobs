@@ -104,7 +104,11 @@ function issueCode(string $email,string $purpose):never {
             } else {
                 $sent=mail($email,$subject,$message,'From: '.getenv('SWAAN_OTP_FROM'));
             }
-            if(!$sent)error_log('Swaan Jobs mail transport failed');
+            if(!$sent){
+                error_log('Swaan Jobs mail transport failed');
+                $db->prepare('DELETE FROM email_challenges WHERE email=? AND purpose=? AND session=? AND issued=?')->execute([$email,$purpose,$session,$now]);
+                respond(503,['error'=>'Verification email could not be sent. Please retry later.']);
+            }
         }
     }
     respond(200,['requested'=>true]);
