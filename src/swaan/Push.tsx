@@ -66,7 +66,7 @@ export function usePush(account:string, welcome=false){
     if(dismissed||(!unavailable&&(!state||state.account!==account||state.enabled)))return null;
     return <View style={[s.card,{margin:16,gap:10}]}>
       <Text style={s.section}>Stay up to date</Text>
-      <Text style={s.muted}>Enable notifications for messages, job matches and application updates.</Text>
+      <Text style={s.muted}>Enable notifications for messages, job matches, applications and local service updates.</Text>
       {unavailable?<Text accessibilityRole="alert" style={s.muted}>{message||'Notifications are currently unavailable on this device.'}</Text>:<Button primary label={busy?'Updating…':'Enable notifications'} onPress={toggle}/>}
       <Button label="Not now" onPress={()=>{dismiss(true);try{sessionStorage.setItem('swaan-push-welcome','dismissed');}catch{}}}/>
       {!!message&&<Text accessibilityRole="alert">{message}</Text>}
@@ -76,7 +76,7 @@ export function usePush(account:string, welcome=false){
   return <View style={[s.card,{marginVertical:10,gap:8}]}>
     {state&&state.account===account&&<>
       <Text style={s.section}>Push notifications</Text>
-      <Text style={s.muted}>Messages, job matches, followers and applications on this device.</Text>
+      <Text style={s.muted}>Messages, job matches, followers, applications, local bookings, customer reviews and ID verification on this device.</Text>
       <Button primary={!state.enabled} label={busy?'Updating…':state.enabled?'Turn off on this device':'Enable notifications'} onPress={toggle}/>
     </>}
     {!!message&&<Text accessibilityRole="alert">{message}</Text>}
