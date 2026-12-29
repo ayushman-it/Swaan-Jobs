@@ -26,10 +26,18 @@ $db->exec('COMMIT');
 if($used>20) respond(429,['error'=>'Hourly AI limit reached. Try again later.']);
 session_write_close();
 $system='You are Vayu, the Swaan Jobs help assistant. Reply in the user language (Hindi, Hinglish or English). Explain Home, Explore, Job Map, Inbox, Profile, job profiles, vacancy posting and Swaan Local. Local professionals need ID approval before going online. Explain that platform features are free but providers may charge. You have no live search or write tools in this version. Never invent listings, ratings, verification status or claim to perform actions. Never request passwords, OTP, identity documents or API keys. Give concise navigation instructions.';
-$ch=curl_init('https://api.groq.com/openai/v1/chat/completions');
-curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$key,'Content-Type: application/json'],CURLOPT_POSTFIELDS=>json_encode(['model'=>getenv('GROQ_MODEL')?:'llama-3.3-70b-versatile','messages'=>[['role'=>'system','content'=>$system],['role'=>'user','content'=>$p['message']]],'max_tokens'=>600,'temperature'=>0.3],JSON_THROW_ON_ERROR)]);
-$out=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
-$d=is_string($out)?json_decode($out,true):null;
-$reply=$d['choices'][0]['message']['content']??null;
-if($status!==200||!is_string($reply)) respond(503,['error'=>'AI temporarily unavailable. Please retry.']);
-respond(200,['reply'=>$reply]);
+$models=array_values(array_unique(array_filter([getenv('GROQ_MODEL')?:'openai/gpt-oss-20b','openai/gpt-oss-20b','openai/gpt-oss-120b'])));
+foreach($models as $model){
+    $ch=curl_init('https://api.groq.com/openai/v1/chat/completions');
+    curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>10,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$key,'Content-Type: application/json'],CURLOPT_POSTFIELDS=>json_encode(['model'=>$model,'messages'=>[['role'=>'system','content'=>$system],['role'=>'user','content'=>$p['message']]],'max_completion_tokens'=>1000,'temperature'=>0.3],JSON_THROW_ON_ERROR)]);
+    $out=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_HTTP_CODE);$errno=curl_errno($ch);curl_close($ch);
+    $d=is_string($out)?json_decode($out,true):null;
+    $reply=$d['choices'][0]['message']['content']??null;
+    if($status===200&&is_string($reply)&&trim($reply)!=='')respond(200,['reply'=>$reply]);
+    error_log('Vayu Groq HTTP '.(int)$status.' cURL '.(int)$errno);
+    if($status===401)respond(503,['error'=>'Vayu connection needs administrator attention.','code'=>'AI_AUTH']);
+    if($status===429)respond(429,['error'=>'Vayu is receiving too many requests. Please try again shortly.','code'=>'AI_RATE_LIMIT']);
+    if($errno||$status>=500)respond(503,['error'=>'Vayu could not reach its AI provider. Please retry.','code'=>'AI_NETWORK']);
+    if(!in_array($status,[400,403,404,200],true))break;
+}
+respond(503,['error'=>'Vayu model is currently unavailable. Please try again later.','code'=>'AI_MODEL']);
