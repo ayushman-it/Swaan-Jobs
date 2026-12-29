@@ -7,7 +7,7 @@ import {jobs} from './model';
 import {useSession} from './session';
 import {Button,s,type Go} from './ui';
 
-type Job={title:string;city:string;detail:string;pay?:string;schedule?:string;experience?:string;skills?:string};
+type Job={publicId?:string;title:string;city:string;detail:string;pay?:string;schedule?:string;experience?:string;skills?:string};
 type Props={job:Job;company:string;logo?:number|string;listing:string;following:boolean;saved:boolean;
   follow?:()=>void;save:()=>void;apply:()=>void;label:string;children?:ReactNode};
 export function JobDetail({job,company,logo,listing,following,saved,follow,save,apply,label,children}:Props){
@@ -32,7 +32,7 @@ export function JobDetail({job,company,logo,listing,following,saved,follow,save,
         {follow&&<Button label={following?'Following':'＋ Follow'} onPress={follow}/>}
       </View>
       <View style={{gap:8}}>
-        <Text accessibilityRole="header" style={s.title}>{job.title}</Text>
+        <Text accessibilityRole="header" style={s.title}>{job.title}</Text>{job.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{job.publicId}</Text>}
         <Text style={s.muted}>{job.city}   ·   Applications open</Text>
       </View>
       <View style={{flexDirection:'row',flexWrap:'wrap',backgroundColor:'#f5f7fa',padding:16,borderRadius:0,gap:18}}>
