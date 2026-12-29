@@ -38,6 +38,10 @@ function gigDistance(float $lat, float $lon, float $otherLat, float $otherLon): 
 
 function gigHandle(string $uid,string $method): never {
     $db=db(); gigSchema($db);
+    require_once __DIR__.'/push.php';
+    $db->exec("CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, recipient TEXT, actor TEXT, action TEXT, job INTEGER, seen INTEGER DEFAULT 0, created TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS chat_state (owner TEXT, peer TEXT, folder TEXT DEFAULT 'Inbox', cleared INTEGER DEFAULT 0, PRIMARY KEY(owner,peer));");
+    pushSchema($db);
     $now=time();
     $db->prepare('DELETE FROM local_gig_profiles WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE id=owner)')->execute();
     $db->exec("CREATE TABLE IF NOT EXISTS local_gig_setup (owner TEXT PRIMARY KEY, details TEXT NOT NULL, verification TEXT NOT NULL DEFAULT 'required')");
@@ -87,7 +91,8 @@ function gigHandle(string $uid,string $method): never {
             $q->execute([$p['decision'],$target,$target,$proof['revision']]);
             if(!$q->rowCount()){$db->exec('ROLLBACK');respond(409,['error'=>'Proof changed; reload']);}
             $db->prepare('DELETE FROM local_gig_proofs WHERE owner=?')->execute([$target]);
-            $db->exec('COMMIT');respond(200,['ok'=>true]);
+            localNotice($db,$target,$uid,'local-id-'.$p['decision']);
+            $db->exec('COMMIT');pushFlushIfDue($db);respond(200,['ok'=>true]);
         }
         if($method!=='POST') respond(405,['error'=>'Method not allowed']);
         $file=$_FILES['proof']??null;
