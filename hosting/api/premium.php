@@ -26,13 +26,15 @@ function premiumSchema(PDO $db):void {
       PRIMARY KEY(owner,actor,entry,kind));
     CREATE TABLE IF NOT EXISTS skill_offers(entry INTEGER,buyer TEXT,amount INTEGER,stamp INTEGER,status TEXT,
       PRIMARY KEY(entry,buyer));
-    CREATE VIEW IF NOT EXISTS active_memberships AS
+    DROP VIEW IF EXISTS active_memberships;
+    CREATE VIEW active_memberships AS
       SELECT owner,'pro' tier,0 starts,253402300799 ends,'lifetime' period,NULL cancelled FROM lifetime_premium
       UNION ALL SELECT owner,tier,starts,ends,period,cancelled FROM paid_terms WHERE revoked IS NULL
         AND starts<=CAST(strftime('%s','now') AS INTEGER) AND ends>CAST(strftime('%s','now') AS INTEGER)
         AND owner NOT IN (SELECT owner FROM lifetime_premium)
       UNION ALL SELECT owner,'plus',0,expires_at,'legacy',NULL FROM messaging_access WHERE expires_at>CAST(strftime('%s','now') AS INTEGER)
-        AND owner NOT IN (SELECT owner FROM lifetime_premium) AND owner NOT IN (SELECT owner FROM paid_terms);
+        AND owner NOT IN (SELECT owner FROM lifetime_premium) AND owner NOT IN (SELECT owner FROM paid_terms)
+      UNION ALL SELECT id,'pro',0,253402300799,'free-access',NULL FROM members WHERE id NOT IN (SELECT owner FROM lifetime_premium) AND id NOT IN (SELECT owner FROM paid_terms WHERE revoked IS NULL AND starts<=CAST(strftime('%s','now') AS INTEGER) AND ends>CAST(strftime('%s','now') AS INTEGER)) AND id NOT IN (SELECT owner FROM messaging_access WHERE expires_at>CAST(strftime('%s','now') AS INTEGER) AND owner NOT IN (SELECT owner FROM paid_terms));
     CREATE VIEW IF NOT EXISTS discoverable_profiles AS
       SELECT e.id profile,1 visible FROM entries e JOIN profile_visibility v ON e.id=v.profile WHERE e.kind='profile' AND e.removed=0 AND v.visible=1
       AND (EXISTS(SELECT 1 FROM active_memberships a WHERE a.owner=e.owner) OR e.id=(SELECT MIN(p.id) FROM entries p JOIN profile_visibility vis ON p.id=vis.profile AND vis.visible=1 WHERE p.kind='profile' AND p.owner=e.owner AND p.removed=0));
@@ -56,11 +58,11 @@ function quotePlan(string $tier,string $period,string $coupon='',string $currenc
             throw new InvalidArgumentException('Coupon unavailable');
         $discount=intdiv($price*$pct,100);
     }
-    return ['tier'=>$tier,'period'=>$period,'currency'=>$currency,'price'=>$price,'discount'=>$discount,'due'=>$price-$discount,'checkout'=>false];
+    return ['tier'=>$tier,'period'=>$period,'currency'=>$currency,'price'=>0,'discount'=>0,'due'=>0,'checkout'=>false];
 }
 // Called only after a trusted gateway verifies settlement. Never dispatch from user requests.
 function recordSettlement(PDO $db,string $receipt,string $owner,string $tier,string $period,int $start,int $paise,string $coupon='',string $currency='INR'):bool {
-    if(!isset(PLANS[$tier])||!in_array($period,['monthly','annual'],true)||$receipt===''||$start<=0)throw new InvalidArgumentException('Invalid payment');
+    if($paise!==0 || !isset(PLANS[$tier])||!in_array($period,['monthly','annual'],true)||$receipt===''||$start<=0)throw new InvalidArgumentException('Invalid payment');
     $end=billingMonth($start,$period==='annual'?12:1);
     $db->exec('BEGIN IMMEDIATE');
     try {
@@ -87,11 +89,12 @@ function membership(string $uid):array {
     while(billingMonth($start,$n+1)<=$now)$n++;
     $from=billingMonth($start,$n);
     $until=min((int)$row['ends'],billingMonth($start,$n+1));
-    $plan=PLANS[$row['tier']];
+    $plan=PLANS['pro'];
+    $plan['limits']=array_fill_keys(array_keys($plan['limits']),1000000);
     $used=array_fill_keys(array_keys($plan['limits']),0);
     foreach(queryWork('SELECT kind,count(*) total FROM benefit_use WHERE owner=? AND used>=? AND used<? GROUP BY kind',$uid,$from,$until) as $r)$used[$r['kind']]=(int)$r['total'];
     $used['job']+=(int)queryWork('SELECT COUNT(*) FROM vacancy_boost WHERE owner=? AND started>=? AND started<?',$uid,$from,$until)->fetchColumn();
-    return ['tier'=>$row['tier'],'period'=>$row['period'],'ends'=>$row['period']==='lifetime'?null:$row['ends'],'cancelled'=>!!$row['cancelled'],'from'=>$from,'reset'=>$until,'used'=>$used]+$plan;
+    return ['tier'=>'pro','period'=>$row['period'],'ends'=>$row['period']==='lifetime'?null:$row['ends'],'cancelled'=>!!$row['cancelled'],'from'=>$from,'reset'=>$until,'used'=>$used]+$plan;
 }
 function hasContact(string $uid,string $peer):bool {
     return $uid===$peer || (bool)queryWork("SELECT 1 FROM benefit_use WHERE owner=? AND kind='contact' AND target=? AND expires>?", $uid,$peer,time())->fetchColumn();
@@ -108,7 +111,7 @@ function consumeBenefit(string $uid,string $kind,string $target):void {
         if(queryWork('SELECT 1 FROM current_boosts WHERE entry=CAST(? AS INTEGER)',(int)$target)->fetchColumn())respond(409,['error'=>'Boost already active']);
         $expires=min($plan['ends']??PHP_INT_MAX,$now+$plan['hours']*3600);
     }
-    if($plan['used'][$kind]>=$plan['limits'][$kind])respond(409,['error'=>'Monthly '.$kind.' allowance used. Resets '.gmdate('d M Y',$plan['reset']),'code'=>'quota_exhausted']);
+    if(!isset($plan['limits'][$kind]))respond(409,['error'=>'Monthly '.$kind.' allowance used. Resets '.gmdate('d M Y',$plan['reset']),'code'=>'quota_exhausted']);
     queryWork('INSERT INTO benefit_use VALUES(?,?,?,?,?)',$uid,$kind,$target,$now,$expires);
 }
 function premiumInfo(string $uid):array {
