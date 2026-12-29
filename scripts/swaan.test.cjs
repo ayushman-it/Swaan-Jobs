@@ -229,10 +229,12 @@ test('Inbox exposes conversation actions and mutual contact options without a pr
   assert.ok(!html.includes('No messages yet'));
 });
 
-test('Active plan benefits exclude demo checkout and private account activity',()=>{
-  const html=renderToStaticMarkup(React.createElement(modules['./ui'].PremiumDetails,{active:true}));
-  assert.match(html,/Monthly benefits/);
-  assert.doesNotMatch(html,/Try Premium demo|Plan comparison only|Coupon code|visitors this month|Monthly usage/);
+test('Free access modal replaces paid checkout',()=>{
+  const source=require('node:fs').readFileSync('src/swaan/ui.tsx','utf8').split('export function PremiumDetails')[1];
+  assert.match(source,/Congratulations!/);
+  assert.match(source,/Everything is FREE/);
+  assert.match(source,/Just Explore Now/);
+  assert.doesNotMatch(source,/PlanComparison|Try Premium demo/);
 });
 test('Profile settings expose toggle state and destructive actions start unconfirmed',()=>{
   const render=props=>renderToStaticMarkup(React.createElement(modules['./ProfileTools'].Setting,{action:()=>{},...props}));
