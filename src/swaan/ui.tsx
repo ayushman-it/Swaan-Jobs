@@ -1,7 +1,7 @@
 
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
-import { Modal, Platform, Share, Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
+import { useEffect, useState, useRef } from 'react';
+import { Animated, AccessibilityInfo, Easing, Modal, Platform, Share, Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
 
 export type Go = (id:string)=>void;
 const buttonIcons={search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',post:'M3 7h18v14H3zM8 7V3h8v4M8 14h8m-4-4v8',phone:'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 2-4 2C9 20 4 15 3 7c0-2 0-4 2-4z',bookmark:'M6 3h12v18l-6-4-6 4z',check:'M4 12l5 5L20 6',share:'M12 16V3 M7 8l5-5 5 5 M5 12v9h14v-9',calendar:'M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'} as const;
@@ -178,18 +178,39 @@ function PreviewReply(){
   const [sent,setSent]=useState(false);
   return sent?<Text style={{backgroundColor:'#D5F542',padding:12,alignSelf:'flex-end'}}>Yes, what time works for you?</Text>:<Button primary label="Try a sample reply" onPress={()=>setSent(true)}/>;
 }
+const celebrationBits=Array.from({length:20},(_,i)=>({x:Math.cos(i*2.399)* (64+i%4*13),y:Math.sin(i*2.399)*(46+i%5*9),color:['#D5F542','#8CA900','#151515','#E7F3AC'][i%4],turn:i%2?100:-120}));
 export function PremiumDetails({active=false,onExplore}:{active?:boolean;onExplore?:()=>void}={}){
   const [open,setOpen]=useState(true);
-  return <Modal visible={open} transparent animationType="fade" onRequestClose={()=>{setOpen(false);onExplore?.();}}>
-    <View style={{flex:1,backgroundColor:'rgba(0,0,0,.55)',justifyContent:'center',padding:20}}>
-      <View style={{backgroundColor:'#fff',padding:24,gap:14,alignItems:'center'}}>
-        <View style={{backgroundColor:'#D5F542',padding:18}}><Text style={{fontSize:36}}>🎉</Text></View>
-        <Text style={s.title}>Congratulations!</Text>
+  const entrance=useRef(new Animated.Value(1)).current;
+  const burst=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    let alive=true;let animation:Animated.CompositeAnimation|undefined;
+    if(open)AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{
+      if(!alive||reduced)return;
+      entrance.setValue(0);burst.setValue(0);
+      animation=Animated.parallel([
+        Animated.timing(entrance,{toValue:1,duration:420,easing:Easing.out(Easing.back(1.2)),useNativeDriver:true}),
+        Animated.sequence([Animated.delay(140),Animated.timing(burst,{toValue:1,duration:1250,easing:Easing.out(Easing.cubic),useNativeDriver:true})])
+      ]);
+      animation.start();
+    }).catch(()=>{});
+    return ()=>{alive=false;animation?.stop();};
+  },[open,entrance,burst]);
+  function close(){setOpen(false);onExplore?.();}
+  const gift='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#151515" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22h30v19H9zM6 15h36v7H6zM24 15v26M24 15C9 15 10 3 17 7c4 2 7 8 7 8Zm0 0C39 15 38 3 31 7c-4 2-7 8-7 8ZM5 5l3 3m35-3-3 3"/></svg>');
+  return <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+    <View style={{flex:1,backgroundColor:'rgba(0,0,0,.55)',justifyContent:'center',alignItems:'center',padding:20}}>
+      <Animated.View accessibilityViewIsModal style={[s.card,{width:'100%',maxWidth:420,padding:24,gap:12,alignItems:'center',transform:[{scale:entrance.interpolate({inputRange:[0,1],outputRange:[0.88,1]})}]}]}>
+        <View style={{width:'100%',height:100,alignItems:'center',justifyContent:'center'}}>
+          {celebrationBits.map((b,i)=><Animated.View pointerEvents="none" key={i} style={{position:'absolute',width:i%3===0?7:4,height:i%3===0?7:11,backgroundColor:b.color,opacity:burst.interpolate({inputRange:[0,.15,.72,1],outputRange:[0,1,1,0]}),transform:[{translateX:burst.interpolate({inputRange:[0,1],outputRange:[0,b.x]})},{translateY:burst.interpolate({inputRange:[0,1],outputRange:[0,b.y]})},{rotate:burst.interpolate({inputRange:[0,1],outputRange:['0deg',b.turn+'deg']})}]}}/>)}
+          <Animated.View style={{backgroundColor:'#D5F542',width:72,height:72,alignItems:'center',justifyContent:'center',transform:[{scale:entrance.interpolate({inputRange:[0,1],outputRange:[0.65,1]})}]}}><Image source={{uri:gift}} style={{width:48,height:48}} contentFit="contain"/></Animated.View>
+        </View>
+        <Text accessibilityRole="header" style={[s.title,{textAlign:'center'}]}>Congratulations!</Text>
         <Text style={s.section}>Everything is FREE.</Text>
-        <Text style={{textAlign:'center',color:'#555'}}>No premium subscription needed. Explore all Swaan Jobs features for free.</Text>
-        <Text style={{textAlign:'center'}}>अब सभी सुविधाएँ बिल्कुल मुफ्त हैं!</Text>
-        <View style={{alignSelf:'stretch'}}><Button primary label="Just Explore Now →" onPress={()=>{setOpen(false);onExplore?.();}}/></View>
-      </View>
+        <Text style={[s.muted,{textAlign:'center'}]}>No premium subscription needed. Explore all Swaan Jobs features for free.</Text>
+        <Text style={{textAlign:'center',fontSize:14}}>अब सभी सुविधाएँ बिल्कुल मुफ्त हैं!</Text>
+        <View style={{alignSelf:'stretch',marginTop:4}}><Button primary label="Just Explore Now" onPress={close}/></View>
+      </Animated.View>
     </View>
   </Modal>;
 }
