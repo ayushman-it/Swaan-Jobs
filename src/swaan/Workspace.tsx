@@ -1,6 +1,6 @@
 import {smartMatch,isPublicId} from './search';
 import {usePush} from './Push';
-import {RADAR_RADII,useLiveRadar} from './useLiveRadar';
+import {useLiveRadar} from './useLiveRadar';
 import {PlanTeaser} from './Plans';
 import {ProfileLocation} from './ProfileLocation';
 import {Discovery,ProfileQuickActions,type DirectoryGroups} from './Discovery';
@@ -346,23 +346,19 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     const hasVacancy=entries.some(e=>e.kind==='job'&&e.owner===me);
     const radarOn=liveRadar.settings.sharing;
     const hiringOn=liveRadar.settings.hiringLive;
-    const bar=member?<View style={{backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',padding:9,gap:8}}>
-      <View style={{flexDirection:'row',gap:6,alignItems:'stretch'}}>
-        <Pressable accessibilityRole="switch" accessibilityLabel="Live radar" accessibilityState={{checked:radarOn,disabled:liveRadar.busy}} disabled={liveRadar.busy}
-          onPress={()=>void liveRadar.setSharing(!radarOn)} style={{flex:1,minWidth:0,minHeight:44,paddingHorizontal:7,paddingVertical:6,backgroundColor:radarOn?'#EEF5D0':'#F5F6F1',borderWidth:1,borderColor:radarOn?'#A4BA46':'#E0E3DA',flexDirection:'row',alignItems:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
-          <ControlIcon name="radar" size={17}/><View style={{flex:1,minWidth:0}}><Text style={{fontSize:11,fontWeight:'700',color:'#151515'}}>Live Radar</Text><Text style={{fontSize:10,color:'#4E5942'}}>{radarOn?'On':'Off'}</Text></View><View style={{width:7,height:7,backgroundColor:radarOn?'#627C12':'#9DA197'}}/>
+    const bar=member?<View style={{backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',padding:6,gap:4}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
+        <Pressable accessibilityRole="switch" accessibilityLabel="Live radar" accessibilityState={{checked:radarOn,disabled:liveRadar.busy}} disabled={liveRadar.busy} onPress={()=>void liveRadar.setSharing(!radarOn)}
+          style={{flex:1,minWidth:0,minHeight:44,paddingHorizontal:7,backgroundColor:radarOn?'#D5F542':'#F5F6F1',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
+          <ControlIcon name="radar" size={16}/><Text style={{fontSize:11,fontWeight:'700',color:'#151515'}}>{radarOn?'Radar on':'Radar off'}</Text>
         </Pressable>
-        {hasVacancy&&<Pressable accessibilityRole="switch" accessibilityLabel="Hiring live" accessibilityState={{checked:hiringOn,disabled:liveRadar.busy}} disabled={liveRadar.busy}
-          onPress={()=>void liveRadar.setHiringLive(!hiringOn)} style={{flex:1,minWidth:0,minHeight:44,paddingHorizontal:7,paddingVertical:6,backgroundColor:hiringOn?'#151515':'#F5F6F1',borderWidth:1,borderColor:hiringOn?'#151515':'#E0E3DA',flexDirection:'row',alignItems:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
-          <ControlIcon name="brief" size={17} color={hiringOn?'#D5F542':'#151515'}/><View style={{flex:1,minWidth:0}}><Text style={{fontSize:11,fontWeight:'700',color:hiringOn?'#FFFFFF':'#151515'}}>Hiring</Text><Text style={{fontSize:10,color:hiringOn?'#D5F542':'#555'}}> {hiringOn?'Live':'Off'}</Text></View>
+        {hasVacancy&&<Pressable accessibilityRole="switch" accessibilityLabel="Hiring live" accessibilityState={{checked:hiringOn,disabled:liveRadar.busy}} disabled={liveRadar.busy} onPress={()=>void liveRadar.setHiringLive(!hiringOn)}
+          style={{flex:1,minWidth:0,minHeight:44,paddingHorizontal:7,backgroundColor:hiringOn?'#151515':'#F5F6F1',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
+          <ControlIcon name="brief" size={16} color={hiringOn?'#D5F542':'#151515'}/><Text style={{fontSize:11,fontWeight:'700',color:hiringOn?'#D5F542':'#151515'}}>{hiringOn?'Hiring live':'Hire nearby'}</Text>
         </Pressable>}
       </View>
-      {radarOn&&<View style={{gap:4}}><Text style={{fontSize:10,fontWeight:'600',color:'#555'}}>Search radius</Text><View style={{flexDirection:'row',gap:4}}>
-        {RADAR_RADII.map(km=>{const active=liveRadar.settings.radiusKm===km;return <Pressable key={km} accessibilityRole="button" accessibilityLabel={km+' kilometre radius'} accessibilityState={{selected:active,disabled:liveRadar.busy}} disabled={liveRadar.busy} onPress={()=>void liveRadar.setRadius(km)}
-          style={{flex:1,minWidth:0,minHeight:36,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:active?'#151515':'#E0E3DA',backgroundColor:active?'#D5F542':'#F7F8F4'}}><Text style={{fontSize:10,fontWeight:active?'700':'600',color:'#151515'}}>{km} km</Text></Pressable>})}
-      </View></View>}
       {!!liveRadar.message&&<Text accessibilityRole="alert" style={{fontSize:11,color:'#555'}}>{liveRadar.message}</Text>}
-      {radarOn&&liveRadar.status==='active'&&!liveRadar.message&&<View style={{borderTopWidth:1,borderColor:'#E4E6DF',paddingTop:6,gap:2}}><Text style={{fontSize:11,fontWeight:'600',color:'#151515'}}>{merged.length} map jobs · {liveRadar.jobs.length} live matches{hiringOn?' · '+liveRadar.candidates.length+' candidates':''}</Text><Text style={{fontSize:10,color:'#555'}}>Approximate locations</Text></View>}
+      {radarOn&&liveRadar.status==='active'&&!liveRadar.message&&<Text style={{fontSize:10,color:'#555',paddingHorizontal:2}}>{merged.length} map jobs · {liveRadar.jobs.length} live matches{hiringOn?' · '+liveRadar.candidates.length+' candidates':''} · Approx. locations</Text>}
     </View>:undefined;
     return <StreetMap key={demo.city} city={demo.city} initial={first&&first.lat!=null&&first.lon!=null?{lat:first.lat,lon:first.lon}:undefined}
       jobs={merged} candidates={liveRadar.candidates} radarKm={liveRadar.settings.radiusKm}
@@ -503,18 +499,15 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   </ScrollView>;
   if(base==='profile'){
     const primary=profiles.find(p=>p.visible);
-    return <ScrollView contentContainerStyle={{padding:20,paddingBottom:100,gap:16}}>
+    return <ScrollView contentContainerStyle={{padding:16,paddingBottom:100,gap:10}}>
       {status}
-      <View style={{gap:10}}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-          <View style={{flex:1,gap:3}}><Text accessibilityRole="header" style={s.title}>My profile</Text><Text style={{fontSize:12,color:'#555'}}>Manage your professional presence</Text></View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Refresh profile" onPress={refresh} style={{width:44,height:44,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DFE2D8',alignItems:'center',justifyContent:'center'}}><ControlIcon name="refresh" size={20}/></Pressable>
-        </View>
-        {primary&&<Pressable accessibilityRole="button" onPress={()=>visit(me+':'+primary.id)} style={{minHeight:44,paddingHorizontal:12,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Text style={{fontSize:13,fontWeight:'600',color:'#151515'}}>View public profile</Text><ControlIcon name="external" size={17}/></Pressable>}
+      <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+        <Text accessibilityRole="header" style={[s.title,{flex:1,fontSize:22}]}>My profile</Text>
+        {primary&&<Pressable accessibilityRole="button" accessibilityLabel="View public profile" onPress={()=>visit(me+':'+primary.id)} style={{minHeight:44,paddingHorizontal:8,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>Public profile</Text><ControlIcon name="external" size={14}/></Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Refresh profile" onPress={refresh} style={{width:44,height:44,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',alignItems:'center',justifyContent:'center'}}><ControlIcon name="refresh" size={18}/></Pressable>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Find candidates open for work" onPress={()=>router.push({pathname:'/',params:{screen:'search',listing:'open'}})} style={{minHeight:64,flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#EEF5D0',borderWidth:1,borderColor:'#D9E6A5',padding:10}}>
-        <View style={{width:40,height:40,alignItems:'center',justifyContent:'center',backgroundColor:'#D5F542'}}><ControlIcon name="people" size={23}/></View>
-        <View style={{flex:1,gap:3}}><Text style={{fontWeight:'700',fontSize:14,color:'#151515'}}>Find candidates</Text><Text style={{fontSize:12,color:'#4D5940'}}>Discover professionals open for work</Text></View><ControlIcon name="arrow" size={19}/>
+      <Pressable accessibilityRole="button" accessibilityLabel="Find candidates open for work" onPress={()=>router.push({pathname:'/',params:{screen:'search',listing:'open'}})} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:'#EEF5D0',borderWidth:1,borderColor:'#D9E6A5',paddingHorizontal:10,paddingVertical:6}}>
+        <ControlIcon name="people" size={21}/><View style={{flex:1,gap:1}}><Text style={{fontWeight:'700',fontSize:13,color:'#151515'}}>Find candidates</Text><Text style={{fontSize:11,color:'#4D5940'}}>Open for work</Text></View><ControlIcon name="arrow" size={17}/>
       </Pressable>
       <View style={s.card}>
       <View style={[s.row,{gap:16}]}><AvatarSetup name={name(me)} value={people.find(p=>p.id===me)?.avatar} change={style=>save('avatar','Avatar updated',0,{style})} upload={image=>save('avatar','Avatar updated',0,{image})}/>
