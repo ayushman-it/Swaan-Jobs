@@ -572,6 +572,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         <Pressable accessibilityRole="button" onPress={()=>go('alerts')} style={[s.row,{minHeight:48,paddingVertical:10,borderColor:'#E4E6DF'}]}>
           <Text style={{flex:1,fontSize:15,fontWeight:'500'}}>Notifications</Text><Text style={s.muted}>›</Text>
         </Pressable>
+        <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://swaanjobs.cuboidsoft.in/website/privacy/').catch(()=>notify({message:'Could not open Privacy Policy'}))} style={[s.row,{minHeight:48,paddingVertical:10,borderTopWidth:1,borderColor:'#E4E6DF'}]}><Text style={{flex:1,fontSize:15,fontWeight:'500'}}>Privacy Policy</Text><ControlIcon name="external" size={16}/></Pressable>
         {member&&<Pressable accessibilityRole="button" onPress={()=>{setPwForm({current:'',next:'',confirm:'',show:false,busy:false,error:''});setAccountModal('password');}}
           style={[s.row,{minHeight:48,paddingVertical:10,borderTopWidth:1,borderColor:'#E4E6DF'}]}>
           <Text style={{flex:1,fontSize:15,fontWeight:'500'}}>Change password</Text><Text style={s.muted}>›</Text>
