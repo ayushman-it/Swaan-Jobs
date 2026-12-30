@@ -38,8 +38,8 @@ test('Local email verification, persistent device login, reset and logout',async
   assert.deepEqual(await a.send(request),{requested:true});
   await a.send(request,429);
   const code=mail();
-  await other.send({...signup,code},422);
-  await a.send({...signup,code:'000000'},422);
+  assert.match((await other.send({...signup,code},422)).error,/verification session/i);
+  assert.match((await a.send({...signup,code:'000000'},422)).error,/code is incorrect/i);
   const user=(await a.send({...signup,code})).user;
   assert.ok(user);
   const token=a.jar.SWAANDEVICE;

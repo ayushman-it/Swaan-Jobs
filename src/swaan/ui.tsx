@@ -96,12 +96,16 @@ export function InstallApp(){
     const nav=navigator as Navigator & {standalone?:boolean};
     const ios=/iPhone|iPad|iPod/i.test(nav.userAgent)||(/Macintosh/.test(nav.userAgent)&&nav.maxTouchPoints>1);
     setPlatform(ios?'ios':/Android/i.test(nav.userAgent)?'android':'desktop');
-    const sync=()=>setVisible(!standalone.matches&&!nav.standalone&&!window.swaanInstall?.installed);
+    const sync=()=>{const installed=standalone.matches||nav.standalone||window.matchMedia('(display-mode: fullscreen)').matches||window.swaanInstall?.installed;setVisible(!installed);if(installed)setHelp(false);};
     sync();
     window.addEventListener('swaan-install-change',sync);
+    window.addEventListener('pageshow',sync);
+    window.addEventListener('focus',sync);
     standalone.addEventListener?.('change',sync);
     return ()=>{
       window.removeEventListener('swaan-install-change',sync);
+      window.removeEventListener('pageshow',sync);
+      window.removeEventListener('focus',sync);
       standalone.removeEventListener?.('change',sync);
     };
   },[]);

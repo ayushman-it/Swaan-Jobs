@@ -17,9 +17,9 @@ function snapshot(state:State) {
   const {city,saved,job,applications,statuses,forms,messages,coupon,plus}=state;
   return JSON.stringify({city,saved,job,applications,statuses,forms,messages,coupon,plus,vacancy:statuses.listings||'Open'});
 }
-async function request(method:string,body?:string,revision=0) {
+async function request(method:string,body?:string,revision=0,timeoutMs=10000) {
   const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),10000);
+  const timeout=setTimeout(()=>controller.abort(),timeoutMs);
   try {
     const res=await fetch(api,{method,body,credentials:'include',signal:controller.signal,
       headers:{'Content-Type':'application/json','X-Swaan-Preview':'1','X-Swaan-Revision':String(revision)}});
@@ -28,7 +28,7 @@ async function request(method:string,body?:string,revision=0) {
   } finally { clearTimeout(timeout); }
 }
 export function requestCode(email:string,purpose:'signup'|'reset'|'login'){
-  return request('POST',JSON.stringify({action:'request-code',email:email.trim(),purpose}));
+  return request('POST',JSON.stringify({action:'request-code',email:email.trim(),purpose}),0,90000);
 }
 export function resetPassword(email:string,code:string,password:string){
   return request('POST',JSON.stringify({action:'reset',email:email.trim(),code,password}));

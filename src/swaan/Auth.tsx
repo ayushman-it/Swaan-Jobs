@@ -25,9 +25,10 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
     setPrevBase(base);
     setSent(false);
     count(0);
+    change(old=>({...old,'Verification code':''}));
   }
   const codeLogin=!signup&&!forgot&&otp&&useOtpLogin;
-  const email=draft['Email address']||'';
+  const email=(draft['Email address']||'').trim().toLowerCase();
   const stepFields=forgot
     ?['Email address']
     :codeLogin
@@ -79,11 +80,11 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
       await login(email,draft.Password,signup?draft['Full name']:undefined,sent?draft['Verification code']:undefined);
       notify({message:signup?'Account created':'Signed in'});finish();
     }catch(e){
-      const message=e instanceof Error?e.message:'Please try again.';
-      form.reject(/expired code|invalid code|six-digit/i.test(message)?'Verification code':/incorrect email or password/i.test(message)?'Password':/email/i.test(message)?'Email address':'',message);
+      const message=e instanceof Error&&e.name==='AbortError'?'Email request timed out. If a code arrives, wait a minute before requesting another.':e instanceof Error?e.message:'Please try again.';
+      form.reject(/expired code|invalid code|six-digit|code is incorrect|code has expired|code attempts|verification session/i.test(message)?'Verification code':/incorrect email or password/i.test(message)?'Password':/email/i.test(message)?'Email address':'',message);
     }finally{locked.current=false;wait(false);}
   }
-  const closeModal=()=>{if(!busy){setSent(false);form.reset();}};
+  const closeModal=()=>{if(!busy){setSent(false);change(old=>({...old,'Verification code':''}));form.reset();}};
   const action=forgot?'Send code':codeLogin?'Send verification code':signup?'Send verification code':'Sign in';
   const modalAction=forgot?'Reset password':codeLogin?'Verify & sign in':'Verify & create account';
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:12,paddingBottom:48,width:"100%",maxWidth:480,alignSelf:"center"}}>
@@ -131,7 +132,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
             <AuthIcon name="close"/>
           </Pressable>
         </View>
-        <Text style={s.muted}>We sent a 6-digit verification code to <Text style={{fontWeight:'700',color:'#151515'}}>{email}</Text>. Enter it within 10 minutes.</Text>
+        <Text style={s.muted}>We sent a 6-digit verification code to <Text style={{fontWeight:'700',color:'#151515'}}>{email}</Text>. Enter the latest code within 10 minutes. Resending replaces the previous code. Keep this app or browser open.</Text>
         <View style={{flexDirection:'row',alignItems:'flex-start',gap:8,backgroundColor:'#F0F5DE',padding:10}}><AuthIcon name="mail" size={18}/><Text style={{flex:1,fontSize:12,lineHeight:18,color:'#404435'}}>Can't find the email? Check your Spam or Junk folder too. Mark it as not spam if you find it there.</Text></View>
         {modalFields.map((key,i)=>{
           const pass=/password/i.test(key),code=key==='Verification code';

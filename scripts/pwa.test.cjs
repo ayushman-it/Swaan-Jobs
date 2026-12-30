@@ -63,3 +63,5 @@ test('Push refreshes visible clients and opens alerts from a background notifica
   handlers.notificationclick({...event,notification:{close(){}}});await work;
   assert.equal(opened[0],'https://example.test/?screen=alerts');
 });
+
+test('Installation survives reload and fresh browser prompt restores install availability',async()=>{const data=new Map();const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};function boot(standalone=false){const window=new EventTarget();window.localStorage=storage;window.matchMedia=q=>({matches:standalone&&q.includes('standalone')});vm.runInNewContext(String(read('/pwa/install.js')),{window,Event,navigator:{}});return window;}const a=boot();a.dispatchEvent(new Event('appinstalled'));assert.ok(boot().swaanInstall.installed);const b=boot();const event=new Event('beforeinstallprompt',{cancelable:true});b.dispatchEvent(event);assert.equal(b.swaanInstall.installed,false);assert.equal(b.swaanInstall.ready,true);assert.ok(boot(true).swaanInstall.installed);});

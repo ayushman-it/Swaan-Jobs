@@ -118,14 +118,18 @@ function issueCode(string $email,string $purpose):never {
     respond(200,['requested'=>true]);
 }
 function verifyCode(PDO $db,string $email,string $purpose,string $code):void {
-    $q=$db->prepare('SELECT digest FROM email_challenges WHERE email=? AND purpose=? AND session=? AND issued>? AND attempts<5');
-    $q->execute([$email,$purpose,hash('sha256',session_id()),time()-600]);
-    $digest=$q->fetchColumn();
-    if(!$digest||!password_verify($code,$digest)){
-        if($digest)$db->prepare('UPDATE email_challenges SET attempts=attempts+1 WHERE email=? AND purpose=?')->execute([$email,$purpose]);
-        $db->exec('COMMIT');
-        respond(422,['error'=>'Invalid or expired code. Request a new code if needed.']);
+    $q=$db->prepare('SELECT digest,issued,attempts FROM email_challenges WHERE email=? AND purpose=? AND session=?');
+    $q->execute([$email,$purpose,hash('sha256',session_id())]);
+    $challenge=$q->fetch(PDO::FETCH_ASSOC);
+    $error=null;
+    if(!$challenge)$error='Verification session not found. Request a new code in this app or browser.';
+    elseif((int)$challenge['issued']<=time()-600)$error='Verification code has expired. Request a new code.';
+    elseif((int)$challenge['attempts']>=5)$error='Too many code attempts. Request a new code.';
+    elseif(!preg_match('/^[0-9]{6}$/D',$code)||!password_verify($code,$challenge['digest'])){
+        $db->prepare('UPDATE email_challenges SET attempts=attempts+1 WHERE email=? AND purpose=? AND session=?')->execute([$email,$purpose,hash('sha256',session_id())]);
+        $error='Verification code is incorrect. Enter the latest email code.';
     }
+    if($error!==null){$db->exec('COMMIT');respond(422,['error'=>$error]);}
     $db->prepare('DELETE FROM email_challenges WHERE email=?')->execute([$email]);
 }
 function verifyLoginCode(PDO $db,string $email,string $code):string {
