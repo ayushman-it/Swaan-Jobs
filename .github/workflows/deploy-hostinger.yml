@@ -48,7 +48,7 @@ jobs:
           php scripts/push-test.php
 
       - name: Run Node & UI tests
-        run: node --test scripts/auth.test.cjs scripts/preview-api.test.cjs scripts/pwa.test.cjs scripts/swaan.test.cjs
+        run: node --test scripts/auth.test.cjs scripts/preview-api.test.cjs scripts/pwa.test.cjs scripts/swaan.test.cjs scripts/seo.test.cjs
 
       - name: Typecheck
         run: |
@@ -69,6 +69,9 @@ jobs:
           npx expo export --platform web --max-workers 2 --output-dir "$target"
           cp -r hosting/api "$target/api"
           cp hosting/.htaccess "$target/.htaccess"
+          test -f "$target/website/cities/bilaspur/index.html"
+          test -f "$target/website/categories/driver/index.html"
+          test -f "$target/sitemap.xml"
           node -e '
             const fs = require("node:fs");
             const path = require("node:path");

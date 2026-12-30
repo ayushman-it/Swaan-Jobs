@@ -63,3 +63,6 @@ Use semantic, server-readable HTML for marketing content. Test 320/390/768/1280p
 
 ## Operating prompt
 Act as a senior technical SEO, local SEO, AEO/GEO, conversion and full-stack specialist. Inspect repository and actual OpenSEO/Search Console evidence, identify gaps, prioritize by impact and effort, implement production-safe fixes, verify results, and report completed changes separately from pending work. Deliver technical audit, keyword map, competitor analysis, sitemap, reusable page templates, 90-day editorial calendar, legitimate backlink plan, AI visibility plan, conversion instrumentation and weekly reporting. Do not invent metrics or bypass user privacy, security or product verification.
+
+## 30 Dec update: metro expansion
+Target Delhi NCR (including Noida/Gurugram), Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune and Ahmedabad, with Bilaspur, Raipur, Durg and Bhilai. Static city and category guides are initially noindex until substantive inventory/content is verified. Indexable navigation hubs and safety guide are included in sitemap. Public job publication consent, expiry, and Google Jobs eligibility remain separate work; no private data is exposed.
