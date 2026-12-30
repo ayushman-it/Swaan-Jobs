@@ -1,16 +1,29 @@
 import {Slider} from '@expo/ui/community/slider';
 import {useSession} from './session';
-import {useRef,useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {Panel} from './Motion';
-import {Image,Linking,ScrollView,TextInput,PanResponder,Platform,Pressable,Text,View} from 'react-native';
+import {AccessibilityInfo,Animated,Image,Linking,ScrollView,TextInput,PanResponder,Platform,Pressable,Text,View} from 'react-native';
+import {Image as ExpoImage} from 'expo-image';
 import {s,Button} from './ui';
-import {RADAR_RADII,titleKey,compactPay,filterPins,pinWidth,pinHeight,positionLabel,type Box,type NearbyCandidate,type Pin} from './radarTools';
+import {RADAR_RADII,titleKey,compactPay,filterPins,mapGlyph,mapRadiusPixels,pinWidth,pinHeight,positionLabel,type Box,type NearbyCandidate,type Pin} from './radarTools';
+
+const glyphs={brief:'M3 7h18v14H3z M8 7V3h8v4 M3 13h18 M10 13v3h4v-3',car:'M3 15V9l3-5h12l3 5v6H3z M3 15v4h3v-4 M18 15v4h3v-4 M3 9h18 M6 12h2 M16 12h2',bolt:'M13 2 4 14h7l-1 8 10-12h-7z',wrench:'M14 6a6 6 0 0 0-7-3l4 4-4 4-4-4a6 6 0 0 0 8 8l7 7 4-4-7-7a6 6 0 0 0-1-5z',truck:'M2 5h12v12H2z M14 9h5l3 4v4h-8 M7 17v3 M18 17v3',hammer:'M3 4h12l5 5-4 4-5-5H3z M11 8 3 20l3 2 10-9',computer:'M2 3h20v14H2z M8 21h8 M12 17v4',store:'M3 9h18l-2-6H5z M4 9v12h16V9 M9 21v-8h6v8',cook:'M6 12a5 5 0 1 1 2-9 5 5 0 0 1 8 0 5 5 0 1 1 2 9v8H6z M6 16h12',book:'M3 3h8v18H3z M13 3h8v18h-8z',shield:'M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6z M8 12l3 3 5-6',snow:'M12 2v20 M3.3 7l17.4 10 M3.3 17 20.7 7 M9 4l3 3 3-3 M9 20l3-3 3 3',plus:'M12 4v16 M4 12h16',minus:'M4 12h16',locate:'M12 2v4 M12 18v4 M2 12h4 M18 12h4 M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12',arrow:'M5 12h14 M13 6l6 6-6 6',next:'m9 5 7 7-7 7',filter:'M3 6h18 M6 12h12 M9 18h6'} as const;
+function MapIcon({name,size=20,color='#151515'}:{name:keyof typeof glyphs;size?:number;color?:string}){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyphs[name]+'"/></svg>';
+ return <ExpoImage source={{uri:'data:image/svg+xml;utf8,'+encodeURIComponent(svg)}} style={{width:size,height:size}} contentFit="contain"/>;
+}
+function MapPulse({size=52}:{size?:number}){
+ const [reduce,setReduce]=useState(true);const progress=useRef(new Animated.Value(0)).current;
+ useEffect(()=>{let mounted=true;void AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(mounted)setReduce(v)}).catch(()=>{});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',setReduce);return()=>{mounted=false;sub.remove()}},[]);
+ useEffect(()=>{if(reduce){progress.stopAnimation();progress.setValue(0);return;}const animation=Animated.loop(Animated.timing(progress,{toValue:1,duration:2100,useNativeDriver:Platform.OS!=='web'}));animation.start();return()=>{animation.stop();progress.setValue(0)}},[reduce,progress]);
+ return <Animated.View pointerEvents="none" style={{position:'absolute',width:size,height:size,left:-size/2,top:-size/2,borderRadius:size/2,borderWidth:1,borderColor:'#728C18',backgroundColor:'#D5F54224',opacity:reduce?0.4:progress.interpolate({inputRange:[0,1],outputRange:[.65,0]}),transform:[{scale:reduce?1:progress.interpolate({inputRange:[0,1],outputRange:[.55,1.25]})}]}}/>;
+}
 export type Point={lat:number;lon:number};
 const places:Record<string,Point>={Hyderabad:{lat:17.385,lon:78.4867},Bilaspur:{lat:22.0797,lon:82.14},Bengaluru:{lat:12.9716,lon:77.5946}};
 export const centerOf=(city:string)=>places[city]||places.Hyderabad;
 const project=({lat,lon}:Point)=>({x:(lon+180)/360,y:(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2});
 const clamp=(v:number)=>Math.max(0.002,Math.min(.998,v));
-export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar,professionalMode=false}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode;professionalMode?:boolean}){
+export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar,professionalMode=false,selectedId,onSelect,serviceRadiusKm}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode;professionalMode?:boolean;selectedId?:number;onSelect?:(id:number)=>void;serviceRadiusKm?:number}){
   const origin=project(initial||centerOf(city));
   const [center,set]=useState(origin);
   const [z,zoom]=useState(onMove?13:14);
@@ -52,7 +65,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
     if(stored.join('\n')!==custom.join('\n'))update({statuses:{...demo.statuses,'radar-titles':custom.join('\n')}});
     apply({title:choices.length?'':title.trim(),choices,km,anchor});
     if(onRadarKmChange&&RADAR_RADII.includes(km as (typeof RADAR_RADII)[number]))onRadarKmChange(km);
-    pick(0);showSheet(false);
+    pick(0);setSelectedPinId(undefined);showSheet(false);
     const points=matches.flatMap(p=>p.lat!=null&&p.lon!=null?[project({lat:p.lat,lon:p.lon})]:[]);
     if(!points.length)return;
     const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
@@ -64,6 +77,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
     moved.current=false;
   }
   const [selected,pick]=useState(0);
+  const [selectedPinId,setSelectedPinId]=useState<number>();
   const [failed,fail]=useState(false);
   const [retry,reload]=useState(0);
   const [{width,height},measure]=useState({width:0,height:0});
@@ -90,40 +104,46 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
         style={{position:'absolute',width:256,height:256,left:Math.round(x*256-left),top:Math.round(y*256-top)}}/>);
     }
   }
-  const job=jobs[selected]||jobs[0];
+  const job=professionalMode?jobs.find(p=>p.id===(selectedId??selectedPinId)):jobs.find(p=>p.id===selectedPinId)||jobs[selected]||jobs[0];
+  const selectPin=(p:Pin)=>{setSelectedPinId(p.id);pick(Math.max(0,jobs.findIndex(j=>j.id===p.id)));onSelect?.(p.id);if(professionalMode)open?.(p.id);};
+  const circleCenter=professionalMode?initial:filters.km?filters.anchor:undefined;
+  const circleKm=professionalMode?serviceRadiusKm:filters.km;
+  const radiusPx=circleCenter&&circleKm?mapRadiusPixels(circleKm,circleCenter.lat,scale):0;
+  const circlePoint=circleCenter?project(circleCenter):undefined;
   const occupied:Box[]=[{left:width-48,top:10},{left:width-48,top:60},{left:width-48,top:110},{left:width-48,top:160},
     {left:12,top:height-84},{left:120,top:height-84},{left:235,top:height-84}];
   const reserved=occupied.length;
-  const control=(text:string,label:string,press:()=>void)=><Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press}
+  const control=(name:keyof typeof glyphs,label:string,press:()=>void)=><Pressable accessibilityRole="button" accessibilityLabel={label} onPress={press}
     style={{width:44,height:44,backgroundColor:'white',alignItems:'center',justifyContent:'center',borderRadius:0,borderWidth:1,borderColor:'#E4E6DF'}}>
-    <Text style={{fontSize:22}}>{text}</Text></Pressable>;
+    <MapIcon name={name}/></Pressable>;
   return <View style={{flex:onMove?undefined:1,height:onMove?255:undefined,overflow:'hidden',backgroundColor:'#e8ede8'}}
     onLayout={e=>measure(e.nativeEvent.layout)}>
     <View {...drag.panHandlers} accessibilityLabel="Drag street map" style={[{position:'absolute',inset:0},Platform.OS==='web'?({touchAction:'none'} as object):undefined]}>
       <View pointerEvents="none" style={{flex:1}}>{tiles}</View>
     </View>
-    {jobs.map((p,i)=>{
-      if(p.lat==null||p.lon==null)return null;
+    {!onMove&&circlePoint&&radiusPx>0&&radiusPx<Math.max(width,height)*5&&<View pointerEvents="none" style={{position:'absolute',left:circlePoint.x*scale-left-radiusPx,top:circlePoint.y*scale-top-radiusPx,width:radiusPx*2,height:radiusPx*2,borderRadius:radiusPx,borderWidth:1,borderColor:'#819B38',backgroundColor:'#D5F54219',borderStyle:'dashed'}}/>}
+    {jobs.slice().sort((a,b)=>Number(b.id===job?.id)-Number(a.id===job?.id)).map(p=>{
+      if(p.lat==null||p.lon==null||!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;
       const pt=project({lat:p.lat,lon:p.lon});
       const x=pt.x*scale-left,y=pt.y*scale-top;
       if(x<0||y<0||x>width||y>height)return null;
-      if(job!==p && (occupied.length-reserved>=Math.min(6,Math.max(3,Math.floor(width*height/58000)))||occupied.some(b=>Math.hypot(b.left+pinWidth/2-x,b.top+pinHeight/2-y)<48))){
-        return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.title+' '+compactPay(p.pay)} hitSlop={8} onPress={()=>open?.(p.id)}
-          style={{position:'absolute',left:x-6,top:y-6,width:12,height:12,backgroundColor:'#151515',borderColor:'#D5F542',borderWidth:2}}/>;
-      }
-      const box=positionLabel(x,y,width,height,occupied);
-      const dx=box.left+pinWidth/2-x,dy=box.top+pinHeight/2-y;
+      const chosen=job?.id===p.id;
+      const glyph=mapGlyph(p.category,professionalMode?p.company:p.title);
+      const secondary=professionalMode?p.company:compactPay(p.pay);
+      const showLabel=chosen||(!professionalMode&&occupied.length-reserved<Math.min(5,Math.max(2,Math.floor(width*height/70000)))&&!occupied.some(b=>Math.hypot(b.left+pinWidth/2-x,b.top+pinHeight/2-y)<54));
+      const box=showLabel?positionLabel(x,y,width,height,occupied):undefined;
+      const dx=box?box.left+pinWidth/2-x:0,dy=box?box.top+pinHeight/2-y:0;
       const length=Math.hypot(dx,dy);
-      const ink='#151515';
-      return <View key={p.id} pointerEvents="box-none" style={{position:'absolute',inset:0}}>
-        <View pointerEvents="none" style={{position:'absolute',left:x+dx/2-length/2,top:y+dy/2,width:length,height:1.5,backgroundColor:'#151515',transform:[{rotate:Math.atan2(dy,dx)+'rad'}]}}/>
-        <Pressable accessible={false} onPress={()=>open?.(p.id)} style={{position:'absolute',left:x-6,top:y-6,width:12,height:12,backgroundColor:'#151515',borderWidth:2,borderColor:'white'}}/>
-        <Pressable accessibilityRole="button" accessibilityLabel={p.title+' · '+(p.pay||'Pay not listed')} onPress={()=>open?.(p.id)}
-          style={{position:'absolute',...box,width:pinWidth,height:pinHeight,paddingHorizontal:4,justifyContent:'center',
-            backgroundColor:job===p?'#D5F542':'white',borderWidth:1,borderColor:job===p?'#151515':'#bbb'}}>
-          <Text numberOfLines={1} style={{fontSize:10,lineHeight:13,color:ink}}>{p.title}</Text>
-          <Text numberOfLines={1} style={{fontWeight:'700',color:ink,fontSize:11,lineHeight:14}}>{compactPay(p.pay)}</Text>
+      return <View key={p.id} pointerEvents="box-none" style={{position:'absolute',inset:0,zIndex:chosen?2:1}}>
+        {chosen&&!onMove&&<View pointerEvents="none" style={{position:'absolute',left:x,top:y}}><MapPulse/></View>}
+        {box&&<View pointerEvents="none" style={{position:'absolute',left:x+dx/2-length/2,top:y+dy/2,width:length,height:1,backgroundColor:'#69745C',transform:[{rotate:Math.atan2(dy,dx)+'rad'}]}}/>}
+        <Pressable accessibilityRole="button" accessibilityLabel={p.title+' · '+secondary} accessibilityState={{selected:chosen}} hitSlop={7} onPress={()=>selectPin(p)} style={{position:'absolute',left:x-15,top:y-15,width:30,height:30,backgroundColor:chosen?'#D5F542':'white',borderWidth:1.5,borderColor:'#151515',alignItems:'center',justifyContent:'center',shadowColor:'#151515',shadowOpacity:.16,shadowRadius:3,shadowOffset:{width:0,height:2},elevation:2}}>
+          <MapIcon name={glyph} size={17}/>
         </Pressable>
+        {box&&<Pressable accessibilityRole="button" accessibilityLabel={'Select '+p.title} accessibilityState={{selected:chosen}} onPress={()=>selectPin(p)} style={{position:'absolute',...box,width:pinWidth,minHeight:pinHeight,paddingHorizontal:5,paddingVertical:3,justifyContent:'center',backgroundColor:chosen?'#D5F542':'white',borderWidth:1,borderColor:chosen?'#151515':'#CED3C7',shadowColor:'#151515',shadowOpacity:.12,shadowRadius:3,shadowOffset:{width:0,height:2},elevation:2}}>
+          <Text numberOfLines={1} style={{fontSize:10,lineHeight:13,fontWeight:'600',color:'#151515'}}>{p.title}</Text>
+          <Text numberOfLines={1} style={{fontWeight:'700',color:'#151515',fontSize:11,lineHeight:14}}>{secondary}</Text>
+        </Pressable>}
       </View>;
     })}
     {!onMove&&candidates.map(c=>{
@@ -136,24 +156,25 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
         <Text numberOfLines={1} style={{fontSize:10,fontWeight:'700',color:'#D5F542'}}>{c.title} · {c.distanceKm} km</Text>
       </Pressable>;
     })}
-    {professionalMode&&initial&&(()=>{const p=project(initial);return <View pointerEvents="none" style={{position:'absolute',left:p.x*scale-left-7,top:p.y*scale-top-7,width:14,height:14,backgroundColor:'#287EEA',borderColor:'white',borderWidth:2}}/>;})()}
+    {professionalMode&&initial&&(()=>{const p=project(initial);return <View pointerEvents="none" style={{position:'absolute',left:p.x*scale-left-7,top:p.y*scale-top-7,width:14,height:14,borderRadius:7,backgroundColor:'#287EEA',borderColor:'white',borderWidth:2,zIndex:2}}/>;})()}
     {!!topBar&&!onMove&&<View style={{position:'absolute',left:12,right:66,top:12,zIndex:3}}>{topBar}</View>}
     {!!onMove&&<Text pointerEvents="none" style={{position:'absolute',top:'50%',left:'50%',fontSize:30,marginTop:-20,marginLeft:-13,color:'#142cc3'}}>⊕</Text>}
     <View style={{position:'absolute',right:12,top:12,gap:6,zIndex:3}}>
-      {control('+','Zoom in',()=>zoom(Math.min(18,z+1)))}{control('−','Zoom out',()=>zoom(Math.max(4,z-1)))}
-      {control('◎','Recenter',()=>{move(origin.x,origin.y);zoom(onMove?13:14);})}
+      {control('plus','Zoom in',()=>zoom(Math.min(18,z+1)))}{control('minus','Zoom out',()=>zoom(Math.max(4,z-1)))}
+      {control('locate','Recenter',()=>{move(origin.x,origin.y);zoom(onMove?13:14);})}
       {!onMove&&!professionalMode&&<Pressable accessibilityRole="button" accessibilityLabel="Filter jobs" onPress={()=>{setCustom(stored);type(filters.title);selectTitles(filters.choices);radius(filters.km);showSheet(true);}}
         style={{width:44,height:44,gap:5,justifyContent:'center',alignItems:'center',backgroundColor:active?'#D5F542':'white',borderWidth:1,borderColor:'#E4E6DF'}}>
-        {[22,15,7].map(w=><View key={w} style={{width:w,height:2,backgroundColor:'#151515'}}/>)}
+        <MapIcon name="filter"/>
       </Pressable>}
     </View>
     {failed&&<Text onPress={()=>{fail(false);reload(retry+1);}} style={{position:'absolute',left:12,top:onMove?10:102,backgroundColor:'white',padding:8}}>Map unavailable · Retry</Text>}
-    {!onMove&&!professionalMode&&job&&<View style={[s.card,s.row,{position:'absolute',bottom:104,left:12,right:12,maxWidth:290,padding:5,paddingLeft:9,zIndex:3}]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={'Open '+job.title} style={{flex:1,gap:3}} onPress={()=>open?.(job.id)}>
+    {!onMove&&!professionalMode&&job&&<View style={[s.card,s.row,{position:'absolute',bottom:104,left:12,right:12,maxWidth:420,padding:9,gap:8,borderWidth:1,borderColor:'#DFE2D8',zIndex:3}]}>
+      <View style={{width:40,height:40,backgroundColor:'#EEF5D0',alignItems:'center',justifyContent:'center'}}><MapIcon name={mapGlyph(job.category,job.title)} size={22}/></View><Pressable accessibilityRole="button" accessibilityLabel={'Open '+job.title} style={{flex:1,gap:3,minHeight:44,justifyContent:'center'}} onPress={()=>open?.(job.id)}>
         <Text numberOfLines={1} style={{fontWeight:'700',fontSize:13}}>{job.title}</Text>
         <Text numberOfLines={1} style={{fontSize:12,color:'#555'}}>{compactPay(job.pay)} · {job.company}</Text>
       </Pressable>
-      {jobs.length>1&&control('›','Next job',()=>{const i=(selected+1)%jobs.length;pick(i);const p=jobs[i];if(p.lat!=null&&p.lon!=null)set(project({lat:p.lat,lon:p.lon}));})}
+      {control('arrow','Open selected job',()=>open?.(job.id))}
+      {jobs.length>1&&control('next','Next job',()=>{const i=(selected+1)%jobs.length;pick(i);const p=jobs[i];setSelectedPinId(p.id);if(p.lat!=null&&p.lon!=null)set(project({lat:p.lat,lon:p.lon}));})}
     </View>}
     {!onMove&&!professionalMode&&!job&&<Text style={{position:'absolute',bottom:106,left:12,backgroundColor:'white',padding:10}}>{active?'No matches · Adjust filters':'No jobs in '+city}</Text>}
     {!onMove&&!professionalMode&&<Panel open={sheet} close={()=>showSheet(false)}>
@@ -179,7 +200,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
                 {RADAR_RADII.map(preset=>{
                   const activePreset=(km||radarKm)===preset;
                   return <Pressable key={preset} accessibilityRole="button" accessibilityState={{selected:activePreset}}
-                    onPress={()=>{radius(preset);onRadarKmChange?.(preset);}}
+                    onPress={()=>radius(preset)}
                     style={{paddingHorizontal:10,paddingVertical:6,borderWidth:1,borderColor:activePreset?'#151515':'#ddd',backgroundColor:activePreset?'#D5F542':'white'}}>
                     <Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>{preset} km</Text>
                   </Pressable>;

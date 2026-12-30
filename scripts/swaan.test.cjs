@@ -256,3 +256,5 @@ test('Tab spacing uses one inset and protects Android navigation',()=>{
 });
 
 test('Smart search handles typos synonyms and exact public IDs',()=>{const {smartMatch}=modules['./search'];assert.equal(smartMatch('electrcian',['Electrical wiring']),true);assert.equal(smartMatch('programmer',['Software developer']),true);assert.equal(smartMatch('SWJ-AB12',['Unrelated'],['SWJ-AB12']),true);assert.equal(smartMatch('SWJ-AB13',['SWJ-AB13'],['SWJ-AB12']),false);});
+
+test('Map service icons, real radius projection and missing distance are handled',()=>{const {mapGlyph,mapRadiusPixels,mapDistanceLabel}=modules['./radarTools'];assert.equal(mapGlyph('electrician'),'bolt');assert.equal(mapGlyph('plumber'),'wrench');assert.equal(mapGlyph('driver'),'car');assert.equal(mapGlyph('delivery'),'truck');assert.equal(mapGlyph(undefined,'Software engineer'),'computer');assert.equal(mapGlyph('unknown'),'brief');assert.equal(mapDistanceLabel(null),'Distance not available');assert.equal(mapDistanceLabel(1.24),'1.2 km away');assert.equal(mapRadiusPixels(0,22,4194304),0);assert.ok(mapRadiusPixels(5,22,4194304)>mapRadiusPixels(1,22,4194304));});

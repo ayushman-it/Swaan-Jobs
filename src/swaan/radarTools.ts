@@ -10,7 +10,7 @@ export type NearbyCandidate={
   score:number;
 };
 export type Point={lat:number;lon:number};
-export type Pin={id:number;title:string;company:string;pay?:string;lat?:number|null;lon?:number|null};
+export type Pin={id:number;title:string;company:string;pay?:string;category?:string;distanceKm?:number|null;lat?:number|null;lon?:number|null};
 export function distanceKm(a:Point,b:Point){
   const r=Math.PI/180;
   const h=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lon-b.lon)*r/2)**2;
@@ -47,4 +47,28 @@ export function positionLabel(x:number,y:number,width:number,height:number,place
   }
   placed.push(best);
   return best;
+}
+
+export type MapGlyph='brief'|'car'|'bolt'|'wrench'|'truck'|'hammer'|'computer'|'store'|'cook'|'book'|'shield'|'snow';
+export function mapGlyph(category?:string,title=''):MapGlyph{
+ const value=((category||'')+' '+title).toLowerCase();
+ if(/electric|electrical|electrician/.test(value))return 'bolt';
+ if(/plumb|pipe|repair|mechanic/.test(value))return 'wrench';
+ if(/driver|driving|cab|taxi/.test(value))return 'car';
+ if(/delivery|logistic|warehouse/.test(value))return 'truck';
+ if(/carpent|construct|mason|factory/.test(value))return 'hammer';
+ if(/software|developer|computer|\bit\b|engineer/.test(value))return 'computer';
+ if(/retail|sales|store|shop/.test(value))return 'store';
+ if(/cook|chef|kitchen/.test(value))return 'cook';
+ if(/teach|tutor|education/.test(value))return 'book';
+ if(/security|guard/.test(value))return 'shield';
+ if(/\bac\b|cooling|refrigerat/.test(value))return 'snow';
+ return 'brief';
+}
+export function mapRadiusPixels(km:number,lat:number,scale:number){
+ if(!Number.isFinite(km)||km<=0||!Number.isFinite(lat)||!Number.isFinite(scale)||scale<=0)return 0;
+ return km*1000*scale/(40075016.686*Math.max(.01,Math.cos(lat*Math.PI/180)));
+}
+export function mapDistanceLabel(distance?:number|null){
+ return distance!=null&&Number.isFinite(distance)&&distance>=0?Number(distance.toFixed(1))+' km away':'Distance not available';
 }
