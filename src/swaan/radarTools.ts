@@ -10,7 +10,7 @@ export type NearbyCandidate={
   score:number;
 };
 export type Point={lat:number;lon:number};
-export type Pin={id:number;title:string;company:string;pay?:string;category?:string;distanceKm?:number|null;lat?:number|null;lon?:number|null};
+export type Pin={id:number;propertyPhoto?:string;title:string;company:string;pay?:string;category?:string;distanceKm?:number|null;lat?:number|null;lon?:number|null};
 export function distanceKm(a:Point,b:Point){
   const r=Math.PI/180;
   const h=Math.sin((a.lat-b.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((a.lon-b.lon)*r/2)**2;

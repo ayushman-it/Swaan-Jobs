@@ -4,6 +4,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {Panel} from './Motion';
 import {AccessibilityInfo,Animated,Image,Linking,ScrollView,TextInput,PanResponder,Platform,Pressable,Text,View} from 'react-native';
 import {Image as ExpoImage} from 'expo-image';
+import type {DraftPlot,GeoPoint} from './propertyTools';
 import {s,Button} from './ui';
 import {RADAR_RADII,titleKey,compactPay,filterPins,mapGlyph,mapRadiusPixels,pinWidth,pinHeight,positionLabel,type Box,type NearbyCandidate,type Pin} from './radarTools';
 
@@ -23,7 +24,7 @@ const places:Record<string,Point>={Hyderabad:{lat:17.385,lon:78.4867},Bilaspur:{
 export const centerOf=(city:string)=>places[city]||places.Hyderabad;
 const project=({lat,lon}:Point)=>({x:(lon+180)/360,y:(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2});
 const clamp=(v:number)=>Math.max(0.002,Math.min(.998,v));
-export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar,professionalMode=false,selectedId,onSelect,serviceRadiusKm}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode;professionalMode?:boolean;selectedId?:number;onSelect?:(id:number)=>void;serviceRadiusKm?:number}){
+export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,initial,onMove,radarKm,onRadarKmChange,topBar,professionalMode=false,selectedId,onSelect,serviceRadiusKm,propertyMode=false,userLocation,routePoints=[],plotShapes=[],onPlot,boundaryPoints=[]}:{city:string;jobs?:Pin[];candidates?:NearbyCandidate[];open?:(id:number)=>void;openCandidate?:(owner:string,profileId:number)=>void;initial?:Point;onMove?:(point:Point)=>void;radarKm?:number;onRadarKmChange?:(km:number)=>void;topBar?:ReactNode;professionalMode?:boolean;selectedId?:number;onSelect?:(id:number)=>void;serviceRadiusKm?:number;propertyMode?:boolean;userLocation?:Point;routePoints?:Point[];plotShapes?:(DraftPlot&{corners:GeoPoint[]})[];onPlot?:(p:DraftPlot)=>void;boundaryPoints?:Point[]}){
   const origin=project(initial||centerOf(city));
   const [center,set]=useState(origin);
   const [z,zoom]=useState(onMove?13:14);
@@ -36,7 +37,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
   const [choices,selectTitles]=useState<string[]>([]);
   const moved=useRef(true);
   const [km,radius]=useState(0);
-  const jobs=filterPins(all,filters.title,filters.km,filters.anchor,filters.choices,stored);
+  const jobs=propertyMode?all:filterPins(all,filters.title,filters.km,filters.anchor,filters.choices,stored);
   const mapCenter={lat:Math.atan(Math.sinh(Math.PI*(1-2*center.y)))*180/Math.PI,lon:center.x*360-180};
   const anchor=moved.current?mapCenter:filters.anchor;
   const matches=filterPins(all,title,km,anchor,choices,custom);
@@ -81,6 +82,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
   const [failed,fail]=useState(false);
   const [retry,reload]=useState(0);
   const [{width,height},measure]=useState({width:0,height:0});
+  useEffect(()=>{if(!propertyMode||routePoints.length<2||!width||!height)return;const pts=routePoints.map(project);const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const fit=Math.floor(Math.log2(Math.min(Math.max(80,width-120)/Math.max(1e-9,x1-x0),Math.max(80,height-100)/Math.max(1e-9,y1-y0))/256));zoom(Math.max(4,Math.min(18,fit)));set({x:(x0+x1)/2,y:(y0+y1)/2});},[propertyMode,routePoints,width,height]);
   const scale=256*2**z;
   const start=useRef(center);
   const current=useRef({center,scale,onMove});
@@ -122,11 +124,17 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
       <View pointerEvents="none" style={{flex:1}}>{tiles}</View>
     </View>
     {!onMove&&circlePoint&&radiusPx>0&&radiusPx<Math.max(width,height)*5&&<View pointerEvents="none" style={{position:'absolute',left:circlePoint.x*scale-left-radiusPx,top:circlePoint.y*scale-top-radiusPx,width:radiusPx*2,height:radiusPx*2,borderRadius:radiusPx,borderWidth:1,borderColor:'#819B38',backgroundColor:'#D5F54219',borderStyle:'dashed'}}/>}
+    {propertyMode&&routePoints.slice(1).map((p,i)=>{const a=project(routePoints[i]),b=project(p);const dx=(b.x-a.x)*scale,dy=(b.y-a.y)*scale;const len=Math.hypot(dx,dy);return <View key={'route-'+i} pointerEvents="none" style={{position:'absolute',left:(a.x+b.x)*scale/2-left-len/2,top:(a.y+b.y)*scale/2-top-2,width:len,height:4,backgroundColor:'#287EEA',transform:[{rotate:Math.atan2(dy,dx)+'rad'}]}}/>;})}
+    {propertyMode&&boundaryPoints.length>1&&boundaryPoints.map((p,i)=>{const a=project(p),b=project(boundaryPoints[(i+1)%boundaryPoints.length]);const dx=(b.x-a.x)*scale,dy=(b.y-a.y)*scale,len=Math.hypot(dx,dy);return <View key={'boundary-'+i} pointerEvents="none" style={{position:'absolute',left:(a.x+b.x)*scale/2-left-len/2,top:(a.y+b.y)*scale/2-top-1,width:len,height:2,backgroundColor:'#151515',transform:[{rotate:Math.atan2(dy,dx)+'rad'}]}}/>;})}
+    {propertyMode&&plotShapes.map(p=>{const pts=p.corners.map(project).map(q=>({x:q.x*scale-left,y:q.y*scale-top}));const a=pts[0],b=pts[1],d=pts[3];const w=Math.hypot(b.x-a.x,b.y-a.y),h=Math.hypot(d.x-a.x,d.y-a.y);const cx=(a.x+pts[2].x)/2,cy=(a.y+pts[2].y)/2;if(cx<-w||cy<-h||cx>width+w||cy>height+h)return null;return <Pressable key={'plot-'+p.number} accessibilityLabel={'Plot '+p.number+' '+p.status} accessibilityRole="button" onPress={()=>onPlot?.(p)} style={{position:'absolute',left:cx-w/2,top:cy-h/2,width:w,height:h,transform:[{rotate:Math.atan2(b.y-a.y,b.x-a.x)+'rad'}],backgroundColor:p.status==='available'?'#D5F542B0':p.status==='booked'?'#F6D88BB0':'#D9D9D9B0',borderWidth:1,borderColor:'#333',alignItems:'center',justifyContent:'center',zIndex:1}}>{w>18&&h>15&&<Text style={{fontSize:9,fontWeight:'700'}}>{p.number}</Text>}</Pressable>;})}
     {jobs.slice().sort((a,b)=>Number(b.id===job?.id)-Number(a.id===job?.id)).map(p=>{
       if(p.lat==null||p.lon==null||!Number.isFinite(p.lat)||!Number.isFinite(p.lon))return null;
       const pt=project({lat:p.lat,lon:p.lon});
       const x=pt.x*scale-left,y=pt.y*scale-top;
       if(x<0||y<0||x>width||y>height)return null;
+      if(propertyMode)return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.title+' '+p.pay} onPress={()=>open?.(p.id)} style={{position:'absolute',left:Math.max(0,Math.min(width-94,x-47)),top:Math.max(0,y-52),width:94,minHeight:44,flexDirection:'row',alignItems:'center',gap:4,padding:4,backgroundColor:'white',borderWidth:1,borderColor:'#151515',zIndex:2}}>
+        {p.propertyPhoto?<ExpoImage source={{uri:p.propertyPhoto}} style={{width:32,height:34}} contentFit="cover"/>:<MapIcon name="store" size={20}/>}<Text numberOfLines={2} style={{flex:1,fontSize:11,fontWeight:'700'}}>{p.pay}</Text>
+      </Pressable>;
       const chosen=job?.id===p.id;
       const glyph=mapGlyph(p.category,professionalMode?p.company:p.title);
       const secondary=professionalMode?p.company:compactPay(p.pay);
@@ -156,7 +164,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
         <Text numberOfLines={1} style={{fontSize:10,fontWeight:'700',color:'#D5F542'}}>{c.title} · {c.distanceKm} km</Text>
       </Pressable>;
     })}
-    {professionalMode&&initial&&(()=>{const p=project(initial);return <View pointerEvents="none" style={{position:'absolute',left:p.x*scale-left-7,top:p.y*scale-top-7,width:14,height:14,borderRadius:7,backgroundColor:'#287EEA',borderColor:'white',borderWidth:2,zIndex:2}}/>;})()}
+    {(propertyMode?userLocation:professionalMode?initial:undefined)&&(()=>{const p=project((propertyMode?userLocation:initial)!);return <View pointerEvents="none" style={{position:'absolute',left:p.x*scale-left-7,top:p.y*scale-top-7,width:14,height:14,borderRadius:7,backgroundColor:'#287EEA',borderColor:'white',borderWidth:2,zIndex:2}}/>;})()}
     {!!topBar&&!onMove&&<View style={{position:'absolute',left:12,right:66,top:12,zIndex:3}}>{topBar}</View>}
     {!!onMove&&<Text pointerEvents="none" style={{position:'absolute',top:'50%',left:'50%',fontSize:30,marginTop:-20,marginLeft:-13,color:'#142cc3'}}>⊕</Text>}
     <View style={{position:'absolute',right:12,top:12,gap:6,zIndex:3}}>

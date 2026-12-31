@@ -44,6 +44,12 @@ if(isset($_GET['assistant'])){
  if(!$uid||$uid==='demo') respond(401,['error'=>'Sign in first']);
  require __DIR__.'/assistant.php';
 }
+if (isset($_GET['property'])) {
+    $uid=$_SESSION['user']??'';
+    if (!$uid || $uid==='demo') respond(401,['error'=>'Sign in with a personal account']);
+    require __DIR__.'/property.php';
+    propertyHandle($uid,$method);
+}
 if (isset($_GET['gigs'])) {
     $uid=$_SESSION['user']??'';
     if (!$uid || $uid==='demo') respond(401,['error'=>'Sign in with a personal account']);
