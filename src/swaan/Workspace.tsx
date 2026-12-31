@@ -1,3 +1,4 @@
+import {FirstGuide,homeGuide} from './FirstGuide';
 import {smartMatch,isPublicId} from './search';
 import {usePush} from './Push';
 import {useLiveRadar} from './useLiveRadar';
@@ -822,16 +823,16 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     </>:<>
       {home?<><View style={{gap:5}}>
         <Text style={s.muted}>Good {new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}, {name(me).split(' ')[0]}</Text>
-        <HomeHeadline/>
+        <HomeHeadline/><FirstGuide scope="home" steps={homeGuide}/>
       </View><View style={s.row}>
         <View style={{flex:1}}><Button primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
         <View style={{flex:1}}><Button dark icon="post" label="Post a vacancy" onPress={create}/></View>
       </View>
-      <CategoryGrid go={go}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Nearby Services" onPress={()=>router.push('/local-gigs')} style={{flexDirection:'row',alignItems:'center',gap:10,padding:10,backgroundColor:'#F0F8D3',borderWidth:1,borderColor:'#DCE9A6',borderRadius:0}}>
         <Image source={require('../../assets/swaan/27fdead8b4f295c9.svg')} style={{width:26,height:26}} contentFit="contain"/>
         <View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#151515'}}>Swaan Local</Text><Text style={{fontSize:12,color:'#454545'}}>Drivers · Electricians · Plumbers · Engineers</Text></View><Text style={{fontSize:22,color:'#151515'}}>→</Text>
       </Pressable>
+      <CategoryGrid go={go}/>
       <View style={s.row}>
         <Pressable accessibilityRole="button" style={{flex:1}} onPress={()=>go('my-job-profiles')}>
           <Text style={{fontWeight:'600',fontSize:12}}>{profiles.some(p=>p.visible)?data.available?'My public profiles →':'Availability paused →':'Publish a job profile →'}</Text>
