@@ -40,7 +40,7 @@ export function tabInset(bottom:number,os:string){
   return Math.max(8,bottom-(os==='ios'||os==='web'?14:0));
 }
 
-function BottomTabs({base, admin, go}:{base:string; admin:boolean; go:Go}) {
+export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:boolean; go:Go;embedded?:boolean}) {
   const items = admin ? [['admin-overview','Admin'],['desktop-directory','Screens'],['home','Home']] : tabs;
   const active = base.startsWith('explore-') || ['job','saved-jobs','saved-confirmation','matches'].includes(base)
     ? 'search' : base==='chat' ? 'inbox-list' : admin ? 'admin-overview' : base;
@@ -66,7 +66,7 @@ function BottomTabs({base, admin, go}:{base:string; admin:boolean; go:Go}) {
     onPanResponderTerminationRequest:()=>true,
   })).current;
   const floating=base==='inbox-list'||base==='home'||base==='search'||base==='radar'||(member&&base==='profile');
-  return <View nativeID="swaan-floating" pointerEvents="box-none" style={[{paddingHorizontal:14,paddingTop:8,paddingBottom:tabInset(bottom,Platform.OS),flexShrink:0},floating&&{position:'absolute',bottom:0,left:0,right:0,zIndex:8}]}>
+  return <View nativeID="swaan-floating" pointerEvents="box-none" style={[{paddingHorizontal:14,paddingTop:8,paddingBottom:tabInset(bottom,Platform.OS),flexShrink:0},floating&&!embedded&&{position:'absolute',bottom:0,left:0,right:0,zIndex:8}]}>
     <View nativeID="swaan-tabs" accessibilityRole="tablist" onLayout={e=>setBarWidth(e.nativeEvent.layout.width)} {...gesture.panHandlers} style={{
       width:'100%',maxWidth:440,alignSelf:'center',flexDirection:'row',padding:5,borderRadius:40,
       borderWidth:1,borderColor:'rgba(21,21,21,0.09)',backgroundColor:'rgba(255,255,255,0.96)',elevation:6}}>
