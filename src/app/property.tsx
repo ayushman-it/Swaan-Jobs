@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {View,Text,TextInput,Pressable,ScrollView,Platform,Linking} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {router} from 'expo-router';
+import {router,useLocalSearchParams} from 'expo-router';
 import {Image} from 'expo-image';
 import {api,useSession} from '@/swaan/session';
 import {StreetMap,centerOf,type Point} from '@/swaan/StreetMap';
@@ -20,10 +20,11 @@ async function request(query:string,method='GET',data?:unknown){const response=a
 function locate():Promise<Point>{return new Promise((resolve,reject)=>{if(Platform.OS!=='web'||!navigator.geolocation){reject(new Error('Location is available in the web app'));return;}navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),()=>reject(new Error('Allow location access and retry')),{timeout:15000,enableHighAccuracy:true});});}
 export default function Property(){
  const {signedIn,loading,demo,accountId}=useSession();
- return <SafeAreaView style={{flex:1,backgroundColor:'white'}}>{loading?<Text>Loading…</Text>:signedIn?<PropertyContent key={accountId} cityDefault={demo.city}/>:<Button label="Sign in" onPress={()=>router.replace('/')}/>}</SafeAreaView>;
+ const {page}=useLocalSearchParams<{page?:string}>();
+ return <SafeAreaView style={{flex:1,backgroundColor:'white'}}>{loading?<Text>Loading…</Text>:signedIn?<PropertyContent key={accountId} cityDefault={demo.city} startForm={page==='form'}/>:<Button label="Sign in" onPress={()=>router.replace('/')}/>}</SafeAreaView>;
 }
-function PropertyContent({cityDefault}:{cityDefault:string}){
- const [page,setPage]=useState<'map'|'detail'|'mine'|'form'|'plots'|'guide'>('map');
+function PropertyContent({cityDefault,startForm}:{cityDefault:string;startForm:boolean}){
+ const [page,setPage]=useState<'map'|'detail'|'mine'|'form'|'plots'|'guide'>(startForm?'form':'map');
  const [city,setCity]=useState(cityDefault||'Bilaspur'),[kind,setKind]=useState<PropertyKind|''>(''),[offer,setOffer]=useState<'rent'|'sale'>('rent'),[min,setMin]=useState(''),[max,setMax]=useState('');
  const [list,setList]=useState<Listing[]>([]),[selected,select]=useState<Listing|null>(null),[user,setUser]=useState<Point>(),[center,setCenter]=useState<Point>(),[mapVersion,setMapVersion]=useState(0);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[searched,setSearched]=useState(false);
@@ -55,7 +56,7 @@ function PropertyContent({cityDefault}:{cityDefault:string}){
    const result=await request(q);if(token!==seq.current)return;const rows:Listing[]=result.listings||[];setList(rows);setSearched(true);if(!mine){setCenter(rows[0]?.location||centerOf(city.trim()));setMapVersion(v=>v+1);setRoute([]);setRouteText('');}
   }catch(e){if(token===seq.current)setError(e instanceof Error?e.message:String(e));}finally{if(token===seq.current)setBusy(false);}
  }
- useEffect(()=>{void search();},[]);
+ useEffect(()=>{if(!startForm)void search();},[]);
  function open(p:Listing){setPlotInfo('');select(p);setPhotoIndex(0);setPage('detail');setError('');setRoute([]);setRouteText('');}
  function edit(p?:Listing){setSurveyBoundary(p?.surveyBoundary||[]);setLayout(p?.layout||null);setDraft(p?{id:p.id,title:p.title,city:p.city,locality:p.locality,kind:p.kind,offer:p.offer,price:String(p.price),areaSqFt:String(p.areaSqFt),description:p.description,facilities:p.facilities,seller:p.seller,phone:p.phone,photos:p.photos.join('\n'),locationConsent:p.published,contactConsent:!!p.phone,published:p.published}:{id:'',title:'',city,locality:'',kind:'office',offer:'rent',price:'',areaSqFt:'',description:'',facilities:'',seller:'',phone:'',photos:'',locationConsent:false,contactConsent:false,published:false});setPin(p?.location);setError('');setPage('form');}
  async function save(published:boolean){if(busy)return;setBusy(true);setError('');try{if(!pin)throw new Error('Choose the property location');await request(draft.id?'id='+draft.id:'',draft.id?'PUT':'POST',{...draft,price:Number(draft.price),areaSqFt:Number(draft.areaSqFt),photos:draft.photos.split(/\n/).map(x=>x.trim()).filter(Boolean),location:pin,surveyBoundary:draft.kind==='plot'?surveyBoundary:[],layout:draft.kind==='plot'?layout:null,published});setPage('mine');await search(true);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
