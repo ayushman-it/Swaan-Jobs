@@ -4,8 +4,8 @@ import {EmptyState} from './EmptyState';
 import {router} from 'expo-router';
 import {mark,Portrait,type Talent} from './Identity';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { type ComponentRef, useState, useRef } from 'react';
+import { AccessibilityInfo, Animated, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { type ComponentRef, useState, useRef, useEffect } from 'react';
 import { jobs, ids, screens,demoCandidates } from './model';
 import { useSession } from './session';
 import { Button, s, type Go } from './ui';
@@ -34,11 +34,40 @@ const promotions=[
   ['Show your ad here','Reach local talent','']
 ] as const;
 
+// Seasonal greeting is intentionally limited to New Year week, India time.
+const newYearWeek=()=>{const now=Date.now();return now>=Date.parse('2026-12-31T00:00:00+05:30')&&now<Date.parse('2027-01-08T00:00:00+05:30');};
+const confetti=Array.from({length:18},(_,i)=>({x:((i*37+13)%93),y:((i*23+9)%96),angle:i*39,size:3+i%4}));
+export function NewYearCard({go}:{go:Go}){
+ const [visible,setVisible]=useState(newYearWeek);
+ const phase=useRef(new Animated.Value(0)).current;
+ useEffect(()=>{
+   if(!visible)return;
+   let active=true;let animation:Animated.CompositeAnimation|undefined;
+   const media=Platform.OS==='web'&&typeof window!=='undefined'?window.matchMedia?.('(prefers-reduced-motion: reduce)'):undefined;
+   if(Platform.OS==='web'&&typeof window!=='undefined'&&window.sessionStorage?.getItem('swaan-new-year-2027-dismissed')==='yes'){setVisible(false);return;}
+   const stop=()=>{animation?.stop();phase.setValue(0);};
+   const start=()=>{stop();if(!active||media?.matches)return;animation=Animated.loop(Animated.sequence([Animated.timing(phase,{toValue:1,duration:2200,useNativeDriver:Platform.OS!=='web',isInteraction:false}),Animated.timing(phase,{toValue:0,duration:2200,useNativeDriver:Platform.OS!=='web',isInteraction:false})]));animation.start();};
+   AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{if(active&&!reduced)start();}).catch(()=>{});
+   const change=()=>{if(media?.matches)stop();};media?.addEventListener?.('change',change);
+   const timer=setInterval(()=>{if(!newYearWeek())setVisible(false);},60000);
+   return ()=>{active=false;clearInterval(timer);media?.removeEventListener?.('change',change);stop();};
+ },[phase,visible]);
+ if(!visible)return null;
+ return <View style={{marginTop:10,backgroundColor:'#151515',borderWidth:1,borderColor:'#4B532C',borderRadius:14,overflow:'hidden',minHeight:150,padding:16,justifyContent:'center',gap:5}}>
+   <View pointerEvents="none" style={{position:'absolute',right:-32,top:-52,width:206,height:206,borderRadius:103,borderWidth:1,borderColor:'rgba(213,245,66,.28)'}}/>
+   <Animated.View pointerEvents="none" style={{position:'absolute',right:-20,top:-35,width:170,height:170,borderRadius:85,borderWidth:1,borderColor:'#D5F542',opacity:phase.interpolate({inputRange:[0,1],outputRange:[.16,.48]}),transform:[{scale:phase.interpolate({inputRange:[0,1],outputRange:[.95,1.08]})}]}}/>
+   {confetti.map((p,i)=><Animated.View key={i} pointerEvents="none" style={{position:'absolute',left:(p.x+'%') as `${number}%`,top:(p.y+'%') as `${number}%`,width:p.size,height:i%3===0?p.size*2:p.size,borderRadius:i%3===0?1:p.size/2,backgroundColor:i%3===0?'white':'#D5F542',opacity:phase.interpolate({inputRange:[0,1],outputRange:[i%2?.14:.45,i%2?.5:.12]}),transform:[{translateY:phase.interpolate({inputRange:[0,1],outputRange:[0,i%2?8:-8]})},{rotate:p.angle+'deg'}]}}/>)}
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{fontSize:10,fontWeight:'700',letterSpacing:1.8,color:'#D5F542',flex:1}}>SWAAN JOBS · NEW YEAR</Text><Pressable accessibilityRole="button" accessibilityLabel="Dismiss New Year greeting" hitSlop={8} onPress={()=>{setVisible(false);if(Platform.OS==='web'&&typeof window!=='undefined'){try{window.sessionStorage.setItem('swaan-new-year-2027-dismissed','yes');}catch{}}}} style={{width:30,height:30,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(255,255,255,.22)',borderRadius:15}}><Text style={{fontSize:20,color:'white'}}>×</Text></Pressable></View>
+   <Text accessibilityRole="header" style={{fontSize:24,lineHeight:29,fontWeight:'800',color:'white',letterSpacing:-.6}}>Happy New Year <Text style={{color:'#D5F542'}}>2027</Text></Text>
+   <Text style={{fontSize:12,lineHeight:18,color:'#E4E6DF',maxWidth:280}}>New year. New opportunities. A brighter career.</Text>
+   <Pressable accessibilityRole="button" onPress={()=>go('search')} style={{alignSelf:'flex-start',marginTop:4,minHeight:36,justifyContent:'center',paddingHorizontal:12,backgroundColor:'#D5F542',borderRadius:7}}><Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>Explore opportunities →</Text></Pressable>
+ </View>;
+}
 export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
   const slides=useRef<ComponentRef<typeof ScrollView>>(null);
   const [width,measure]=useState(0);
   const [page,select]=useState(0);
-  return <View style={{marginHorizontal:0,height:116,backgroundColor:'#151515',borderRadius:12,overflow:'hidden',marginTop:10,borderWidth:1,borderColor:'rgba(255,255,255,.35)'}}
+  return <><NewYearCard go={go}/><View style={{marginHorizontal:0,height:116,backgroundColor:'#151515',borderRadius:12,overflow:'hidden',marginTop:10,borderWidth:1,borderColor:'rgba(255,255,255,.35)'}}
     onLayout={e=>{measure(e.nativeEvent.layout.width);select(0);}}>
     {width>0&&<ScrollView ref={slides} key={width} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
       scrollEventThrottle={32} onScroll={e=>select(Math.min(3,Math.max(0,Math.round(e.nativeEvent.contentOffset.x/width))))}>
@@ -60,7 +89,7 @@ export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
         <View style={{height:3,width:18,borderRadius:2,backgroundColor:page===3?'#151515':'#D5F542',opacity:page===i?1:.32}}/>
       </Pressable>)}
     </View>
-  </View>;
+  </View></>;
 }
 
 export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle}:{
