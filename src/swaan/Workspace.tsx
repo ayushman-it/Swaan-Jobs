@@ -23,7 +23,7 @@ import {useFocusEffect} from 'expo-router';
 import {CertificateList,CertificatesEditor,parseCertificates,Setting,FileChoice,MoreFields,complete,readDetails,generate} from './ProfileTools';
 import {Animated,AccessibilityInfo,Linking,AppState,Platform,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {api,changePassword,deleteAccount,initial,useSession} from './session';
-import {ShareApp,PremiumDetails,Button,s,type Go} from './ui';
+import {ShareApp,PremiumDetails,Button,FormStepper,s,type Go} from './ui';
 
 type Entry={publicId?:string;extra?:string;active?:number;archived?:number;radar?:number;boostUntil?:number;contactPhone?:string;whatsapp?:string;hrNote?:string;headline?:string;certificates?:string;achievements?:string;resumePublic?:number;individual?:number;visible?:number;projects?:string;availability?:string;lat?:number;lon?:number;category?:string;status?:string;pay?:string;schedule?:string;experience?:string;skills?:string;saved?:number;id:number;owner:string;kind:string;title:string;detail:string;city:string;photo:number;resume:number;applied:number};
 type Person={publicId?:string;publicEmail?:string;businessEmail?:string;followerCount?:number;followingCount?:number;saved?:number;avatar?:string;id:string;name:string;following:number;follower:number};
@@ -739,7 +739,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     {home&&!editing&&<SponsoredBanner inset={18} go={go}/>}
     {status}
     {editing?<>{kind==='job'&&!!editing.individual&&<Text style={s.section}>Posting as {name(me)}</Text>}{kind==='job'&&!editing.individual&&company&&<View style={s.row}><Image source={{uri:company.logo}} style={{width:44,height:44}}/>
-      <View><Text style={s.section}>{company.name}</Text><Text style={s.muted}>Hiring · Job details</Text></View></View>}<Text style={s.title}>{editing.id?'Edit':'New'} {kind}</Text>{personal&&<><Text style={s.muted}>Step {step+1} of 3 · {['About you','Experience & skills','Résumé & visibility'][step]}</Text><View style={s.row}>{[0,1,2].map(i=><View key={i} style={{height:3,flex:1,backgroundColor:i<=step?'#D5F542':'#ddd'}}/>)}</View></>}
+      <View><Text style={s.section}>{company.name}</Text><Text style={s.muted}>Hiring · Job details</Text></View></View>}<Text style={s.title}>{editing.id?'Edit':'New'} {kind}</Text>{personal&&<FormStepper step={step} steps={['About you','Experience & skills','Résumé & visibility']}/>}
       {(!personal||step===0?['title','detail','city'] as const:[]).map(k=><View key={k} style={{gap:6}}>
         <Text>{k==='detail'?(personal?'Professional summary':'Description'):k==='title'?(personal?'Target job title':product?'Product name':'Title'):'Location'}</Text>
         <TextInput {...form.bind(k)} accessibilityLabel={k} multiline={k==='detail'} style={[s.input,form.border(k),k==='detail'&&{minHeight:110,padding:12}]}

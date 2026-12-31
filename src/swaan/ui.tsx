@@ -209,3 +209,5 @@ export function PremiumDetails({active=false,onExplore}:{active?:boolean;onExplo
     </View>
   </Modal>;
 }
+
+export function FormStepper({step,steps}:{step:number;steps:readonly string[]}){return <View style={{gap:7}}><Text style={{fontSize:12,color:'#62675C',fontWeight:'600'}}>Step {step+1} of {steps.length} · {steps[step]}</Text><View style={{flexDirection:'row',gap:4}}>{steps.map((label,i)=><View key={label} style={{height:4,flex:1,backgroundColor:i<=step?'#D5F542':'#E4E6DF'}}/>)}</View></View>}
