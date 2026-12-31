@@ -1,3 +1,4 @@
+import {FirstGuide,localGuide} from '@/swaan/FirstGuide';
 import {useState,useEffect,useRef} from 'react';
 import {Text,View,ScrollView,TextInput,Pressable,Linking,Share,Platform,StyleSheet,useWindowDimensions} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
@@ -95,7 +96,7 @@ export default function LocalGigs(){
  {page==='home'&&<>
  <View style={{paddingHorizontal:12,gap:10}}>
  <Text accessibilityRole="header" style={[s.section,{fontSize:20}]}>Find help near you</Text>
- <Text style={s.muted}>अपने पास कामगार ढूँढें</Text>
+ <Text style={s.muted}>अपने पास कामगार ढूँढें</Text><FirstGuide scope="local" steps={localGuide}/>
  <Button primary label={saved?"Manage my service / मेरी सर्विस":"List my service / अपना काम जोड़ें"} onPress={()=>go(saved?"dashboard":"info")}/>
  <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
  <View style={[g.search,{flex:1,minWidth:0,minHeight:44,paddingHorizontal:9,gap:8}]}><LocalIcon name="search"/><TextInput accessibilityLabel="Search services" style={{flex:1,minWidth:0,minHeight:44,fontSize:14,color:'#151515'}} placeholder="Electrician, plumber, name or ID" placeholderTextColor="#65685F" value={query} onChangeText={setQuery} onSubmitEditing={()=>void search()}/></View>
