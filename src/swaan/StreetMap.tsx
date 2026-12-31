@@ -82,7 +82,9 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
   const [failed,fail]=useState(false);
   const [retry,reload]=useState(0);
   const [{width,height},measure]=useState({width:0,height:0});
-  useEffect(()=>{if(!propertyMode||routePoints.length<2||!width||!height)return;const pts=routePoints.map(project);const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const fit=Math.floor(Math.log2(Math.min(Math.max(80,width-120)/Math.max(1e-9,x1-x0),Math.max(80,height-100)/Math.max(1e-9,y1-y0))/256));zoom(Math.max(4,Math.min(18,fit)));set({x:(x0+x1)/2,y:(y0+y1)/2});},[propertyMode,routePoints,width,height]);
+  const fitPoints=routePoints.length>1?routePoints:plotShapes.length?plotShapes.flatMap(p=>p.corners):!onMove?boundaryPoints:[];
+  const fitKey=fitPoints.map(p=>p.lat+','+p.lon).join(';');
+  useEffect(()=>{if(!propertyMode||fitPoints.length<2||!width||!height)return;const pts=fitPoints.map(project);const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const fit=Math.floor(Math.log2(Math.min(Math.max(80,width-120)/Math.max(1e-9,x1-x0),Math.max(80,height-100)/Math.max(1e-9,y1-y0))/256));zoom(Math.max(4,Math.min(plotShapes.length&&!routePoints.length?21:18,fit)));set({x:(x0+x1)/2,y:(y0+y1)/2});},[propertyMode,fitKey,width,height]);
   const scale=256*2**z;
   const start=useRef(center);
   const current=useRef({center,scale,onMove});
@@ -99,11 +101,12 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
   }));
   const left=center.x*scale-width/2,top=center.y*scale-height/2;
   const tiles=[];
-  for(let x=Math.max(0,Math.floor(left/256));width&&x<Math.min(2**z,(left+width)/256);x++){
-    for(let y=Math.max(0,Math.floor(top/256));y<Math.min(2**z,(top+height)/256);y++){
-      const uri='https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';
+  const tileZ=Math.min(z,19),tileSize=256*2**(z-tileZ);
+  for(let x=Math.max(0,Math.floor(left/tileSize));width&&x<Math.min(2**tileZ,(left+width)/tileSize);x++){
+    for(let y=Math.max(0,Math.floor(top/tileSize));y<Math.min(2**tileZ,(top+height)/tileSize);y++){
+      const uri='https://tile.openstreetmap.org/'+tileZ+'/'+x+'/'+y+'.png';
       tiles.push(<Image key={uri+retry} onError={()=>fail(true)} source={Platform.OS==='web'?{uri}:{uri,headers:{'User-Agent':'SwaanJobs/1.0 (https://swaanjobs.cuboidsoft.in/)'}}}
-        style={{position:'absolute',width:256,height:256,left:Math.round(x*256-left),top:Math.round(y*256-top)}}/>);
+        style={{position:'absolute',width:tileSize,height:tileSize,left:Math.round(x*tileSize-left),top:Math.round(y*tileSize-top)}}/>);
     }
   }
   const job=professionalMode?jobs.find(p=>p.id===(selectedId??selectedPinId)):jobs.find(p=>p.id===selectedPinId)||jobs[selected]||jobs[0];
@@ -132,7 +135,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
       const pt=project({lat:p.lat,lon:p.lon});
       const x=pt.x*scale-left,y=pt.y*scale-top;
       if(x<0||y<0||x>width||y>height)return null;
-      if(propertyMode)return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.title+' '+p.pay} onPress={()=>open?.(p.id)} style={{position:'absolute',left:Math.max(0,Math.min(width-94,x-47)),top:Math.max(0,y-52),width:94,minHeight:44,flexDirection:'row',alignItems:'center',gap:4,padding:4,backgroundColor:'white',borderWidth:1,borderColor:'#151515',zIndex:2}}>
+      if(propertyMode)return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.title+' '+p.pay} onPress={()=>open?.(p.id)} style={{position:'absolute',left:Math.max(0,Math.min(width-124,x-62)),top:Math.max(0,y-52),width:124,minHeight:44,flexDirection:'row',alignItems:'center',gap:4,padding:4,backgroundColor:'white',borderWidth:1,borderColor:'#151515',zIndex:2}}>
         {p.propertyPhoto?<ExpoImage source={{uri:p.propertyPhoto}} style={{width:32,height:34}} contentFit="cover"/>:<MapIcon name="store" size={20}/>}<Text numberOfLines={2} style={{flex:1,fontSize:11,fontWeight:'700'}}>{p.pay}</Text>
       </Pressable>;
       const chosen=job?.id===p.id;
@@ -168,7 +171,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
     {!!topBar&&!onMove&&<View style={{position:'absolute',left:12,right:66,top:12,zIndex:3}}>{topBar}</View>}
     {!!onMove&&<Text pointerEvents="none" style={{position:'absolute',top:'50%',left:'50%',fontSize:30,marginTop:-20,marginLeft:-13,color:'#142cc3'}}>⊕</Text>}
     <View style={{position:'absolute',right:12,top:12,gap:6,zIndex:3}}>
-      {control('plus','Zoom in',()=>zoom(Math.min(18,z+1)))}{control('minus','Zoom out',()=>zoom(Math.max(4,z-1)))}
+      {control('plus','Zoom in',()=>zoom(Math.min(propertyMode&&plotShapes.length?21:18,z+1)))}{control('minus','Zoom out',()=>zoom(Math.max(4,z-1)))}
       {control('locate','Recenter',()=>{move(origin.x,origin.y);zoom(onMove?13:14);})}
       {!onMove&&!professionalMode&&<Pressable accessibilityRole="button" accessibilityLabel="Filter jobs" onPress={()=>{setCustom(stored);type(filters.title);selectTitles(filters.choices);radius(filters.km);showSheet(true);}}
         style={{width:44,height:44,gap:5,justifyContent:'center',alignItems:'center',backgroundColor:active?'#D5F542':'white',borderWidth:1,borderColor:'#E4E6DF'}}>
