@@ -222,8 +222,13 @@ function deleteAccountData(string $uid,string $password,string $confirm):never {
         $db->prepare("DELETE FROM public_entity_ids WHERE kind IN ('user','company') AND entity=?")->execute([$uid]);
         if(!empty($entryIds)){$in=implode(',',array_fill(0,count($entryIds),'?'));$db->prepare("DELETE FROM public_entity_ids WHERE kind IN ('job','profile','skill','product') AND entity IN ($in)")->execute($entryIds);}
     }
+    if(tableExists($db,'times_posts')){
+        if(tableExists($db,'times_comment_reports'))$db->prepare('DELETE FROM times_comment_reports WHERE owner=? OR comment IN (SELECT id FROM times_comments WHERE owner=? OR post IN (SELECT id FROM times_posts WHERE owner=?))')->execute([$uid,$uid,$uid]);
+        foreach(['times_reactions','times_saved','times_comments','times_reports'] as $table)if(tableExists($db,$table))$db->prepare("DELETE FROM $table WHERE owner=? OR post IN (SELECT id FROM times_posts WHERE owner=?)")->execute([$uid,$uid]);
+        $db->prepare('DELETE FROM times_posts WHERE owner=?')->execute([$uid]);
+    }
     $byOwner=[
-        'property_listings'=>'owner','local_gig_profiles'=>'owner','local_gig_setup'=>'owner','local_gig_proofs'=>'owner','local_public_ids'=>'owner','assistant_quota'=>'owner',
+        'times_quota'=>'owner','property_listings'=>'owner','local_gig_profiles'=>'owner','local_gig_setup'=>'owner','local_gig_proofs'=>'owner','local_public_ids'=>'owner','assistant_quota'=>'owner',
         'companies'=>'owner','availability'=>'owner','avatars'=>'owner','showcase'=>'owner','career_account'=>'owner',
         'custom_categories'=>'owner','bookmarks'=>'owner','saved_people'=>'owner','courses'=>'owner',
         'push_devices'=>'owner','user_locations'=>'owner','logins'=>'owner','google_accounts'=>'owner',
