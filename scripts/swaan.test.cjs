@@ -17,7 +17,7 @@ const modules = {
   'react-native-safe-area-context': {SafeAreaView:web.View,useSafeAreaInsets:()=>({bottom:34,top:0,left:0,right:0})},
   'expo-image': {Image:()=>null},
 };
-for (const file of ['model.ts','search.ts','session.tsx','validation.tsx','Plans.tsx','ui.tsx','Motion.tsx','Identity.tsx','EmptyState.tsx','Jobs.tsx','radarTools.ts','useLiveRadar.ts','StreetMap.tsx','ProfileLocation.tsx','Company.tsx','Activity.tsx','Application.tsx','Discovery.tsx','DemoDiscovery.tsx','TabPages.tsx','SideMenu.tsx','Courses.tsx','Conversation.tsx','JobDetail.tsx','ProfileTools.tsx','Push.tsx','Workspace.tsx','Auth.tsx','Screen.tsx']) {
+for (const file of ['glass.ts','model.ts','search.ts','session.tsx','validation.tsx','Plans.tsx','ui.tsx','Motion.tsx','Identity.tsx','EmptyState.tsx','Jobs.tsx','radarTools.ts','useLiveRadar.ts','StreetMap.tsx','ProfileLocation.tsx','Company.tsx','Activity.tsx','Application.tsx','Discovery.tsx','DemoDiscovery.tsx','TabPages.tsx','SideMenu.tsx','Courses.tsx','Conversation.tsx','JobDetail.tsx','ProfileTools.tsx','Push.tsx','Workspace.tsx','Auth.tsx','Screen.tsx']) {
   const filename = path.resolve(__dirname,'../src/swaan',file);
   const local = createRequire(filename);
   const result = ts.transpileModule(fs.readFileSync(filename,'utf8'), {
