@@ -132,7 +132,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
       const x=pt.x*scale-left,y=pt.y*scale-top;
       if(x<0||y<0||x>width||y>height)return null;
       if(propertyMode)return <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.title+' '+p.pay} onPress={()=>open?.(p.id)} style={{position:'absolute',left:Math.max(0,Math.min(width-94,x-47)),top:Math.max(0,y-52),width:94,minHeight:44,flexDirection:'row',alignItems:'center',gap:4,padding:4,backgroundColor:'white',borderWidth:1,borderColor:'#151515',zIndex:2}}>
-        {p.photo?<ExpoImage source={{uri:p.photo}} style={{width:32,height:34}} contentFit="cover"/>:<MapIcon name="store" size={20}/>}<Text numberOfLines={2} style={{flex:1,fontSize:11,fontWeight:'700'}}>{p.pay}</Text>
+        {p.propertyPhoto?<ExpoImage source={{uri:p.propertyPhoto}} style={{width:32,height:34}} contentFit="cover"/>:<MapIcon name="store" size={20}/>}<Text numberOfLines={2} style={{flex:1,fontSize:11,fontWeight:'700'}}>{p.pay}</Text>
       </Pressable>;
       const chosen=job?.id===p.id;
       const glyph=mapGlyph(p.category,professionalMode?p.company:p.title);
