@@ -824,8 +824,8 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         <Text style={s.muted}>Good {new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}, {name(me).split(' ')[0]}</Text>
         <HomeHeadline/>
       </View><View style={s.row}>
-        <View style={{flex:1}}><Button primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
-        <View style={{flex:1}}><Button dark icon="post" label="Post a vacancy" onPress={create}/></View>
+        <View style={{flex:1}}><Button glass primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
+        <View style={{flex:1}}><Button glass dark icon="post" label="Post a vacancy" onPress={create}/></View>
       </View>
       <CategoryGrid go={go}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Nearby Services" onPress={()=>router.push('/local-gigs')} style={{flexDirection:'row',alignItems:'center',gap:10,padding:10,backgroundColor:'#F0F8D3',borderWidth:1,borderColor:'#DCE9A6',borderRadius:0}}>

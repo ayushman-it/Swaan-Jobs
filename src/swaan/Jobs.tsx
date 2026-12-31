@@ -1,3 +1,4 @@
+import {glassSurface,glassWeb} from './glass';
 import {PlanTeaser} from './Plans';
 import {EmptyState} from './EmptyState';
 import {router} from 'expo-router';
@@ -37,7 +38,7 @@ export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
   const slides=useRef<ComponentRef<typeof ScrollView>>(null);
   const [width,measure]=useState(0);
   const [page,select]=useState(0);
-  return <View style={{marginHorizontal:-inset,height:112,backgroundColor:'#151515'}}
+  return <View style={{marginHorizontal:0,height:116,backgroundColor:'#151515',borderRadius:12,overflow:'hidden',marginTop:10,borderWidth:1,borderColor:'rgba(255,255,255,.35)'}}
     onLayout={e=>{measure(e.nativeEvent.layout.width);select(0);}}>
     {width>0&&<ScrollView ref={slides} key={width} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
       scrollEventThrottle={32} onScroll={e=>select(Math.min(3,Math.max(0,Math.round(e.nativeEvent.contentOffset.x/width))))}>
@@ -56,7 +57,7 @@ export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
     <View style={{position:'absolute',bottom:0,left:11,flexDirection:'row'}}>
       {promotions.map(([title],i)=><Pressable key={title} accessibilityRole="button" accessibilityLabel={'Slide '+(i+1)} accessibilityState={{selected:i===page}}
         onPress={()=>slides.current?.scrollTo({x:i*width,animated:true})} style={{paddingHorizontal:5,paddingVertical:9}}>
-        <View style={{height:3,width:18,backgroundColor:page===3?'#151515':'#D5F542',opacity:page===i?1:.32}}/>
+        <View style={{height:3,width:18,borderRadius:2,backgroundColor:page===3?'#151515':'#D5F542',opacity:page===i?1:.32}}/>
       </Pressable>)}
     </View>
   </View>;
@@ -84,12 +85,12 @@ export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle}:
 
 export function CategoryGrid({go}:{go:Go}){
   return (
-      <View style={[s.card,{padding:0,gap:0}]}>
-        <Text style={[s.section,{padding:13,fontSize:16}]}>Explore categories</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+      <View style={[s.card,glassSurface,{padding:10,gap:8,borderRadius:14}]}>
+        <Text style={[s.section,{paddingHorizontal:3,paddingVertical:3,fontSize:16}]}>Explore categories</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:6}}>
           {categories.map((key,i)=><Pressable accessibilityRole="button" key={key} onPress={()=>go(key)}
-            style={{width:'25%',alignItems:'center',paddingVertical:10,gap:5,borderTopWidth:1,borderRightWidth:i%4===3?0:1,borderColor:'#E4E6DF'}}>
-            <Image source={icons[i]} style={{width:23,height:23}}/><Text style={{fontSize:11,textAlign:'center'}}>{screens[key].name.split(' / ')[1]}</Text>
+            style={({pressed})=>({width:'24%',minHeight:60,alignItems:'center',justifyContent:'center',paddingVertical:8,gap:5,borderWidth:1,borderColor:'rgba(21,21,21,.07)',backgroundColor:pressed?'rgba(213,245,66,.25)':'rgba(255,255,255,.86)',borderRadius:8,...glassWeb(6)})}>
+            <Image source={icons[i]} style={{width:24,height:24}}/><Text style={{fontSize:11,textAlign:'center'}}>{screens[key].name.split(' / ')[1]}</Text>
           </Pressable>)}
         </View>
       </View>
@@ -202,8 +203,8 @@ export function Jobs({id,go}:{id:string;go:Go}) {
   });
   return <>
     {home && <>
-      <View style={s.row}><View style={{flex:1}}><Button primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
-        <View style={{flex:1}}><Button dark icon="post" label="Post a vacancy" onPress={()=>go('vacancy')}/></View></View>
+      <View style={s.row}><View style={{flex:1}}><Button glass primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
+        <View style={{flex:1}}><Button glass dark icon="post" label="Post a vacancy" onPress={()=>go('vacancy')}/></View></View>
       <CategoryGrid go={go}/>
       <CandidateHighlight people={[...demoCandidates].sort((a,b)=>Number(b.city===demo.city)-Number(a.city===demo.city))} visit={id=>router.push({pathname:'/',params:{screen:'candidate-public',listing:id}})} seeAll={()=>router.push({pathname:'/',params:{screen:'search',listing:'candidates'}})}/>
       <View><Text style={s.section}>In the spotlight</Text><Text style={s.muted}>Sponsored jobs · Swipe to explore</Text></View>

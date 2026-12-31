@@ -1,3 +1,4 @@
+import {glassWeb,glassSurface} from './glass';
 import {PlanTeaser} from './Plans';
 import {PushWelcome} from './Push';
 import {Hiring} from './TabPages';
@@ -69,19 +70,20 @@ export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:
   return <View nativeID="swaan-floating" pointerEvents="box-none" style={[{paddingHorizontal:14,paddingTop:8,paddingBottom:tabInset(bottom,Platform.OS),flexShrink:0},floating&&!embedded&&{position:'absolute',bottom:0,left:0,right:0,zIndex:8}]}>
     <View nativeID="swaan-tabs" accessibilityRole="tablist" onLayout={e=>setBarWidth(e.nativeEvent.layout.width)} {...gesture.panHandlers} style={{
       width:'100%',maxWidth:440,alignSelf:'center',flexDirection:'row',padding:5,borderRadius:40,
-      borderWidth:1,borderColor:'rgba(21,21,21,0.09)',backgroundColor:'rgba(255,255,255,0.96)',elevation:6}}>
-      {barWidth>10&&<Animated.View pointerEvents="none" style={{position:'absolute',left:5,top:5,bottom:5,width:(barWidth-10)/items.length,borderRadius:30,backgroundColor:'rgba(21,21,21,0.09)',transform:[{translateX:Animated.multiply(position,(barWidth-10)/items.length)}]}}/>}
+      ...glassSurface,backgroundColor:Platform.OS==='web'?'rgba(255,255,255,0.67)':'rgba(255,255,255,0.94)',shadowColor:'#151515',shadowOpacity:0.13,shadowRadius:15,shadowOffset:{width:0,height:6},elevation:6}}>
+      {barWidth>10&&<Animated.View pointerEvents="none" style={{position:'absolute',left:5,top:5,bottom:5,width:(barWidth-10)/items.length,borderRadius:30,borderWidth:1,borderColor:'rgba(255,255,255,.85)',backgroundColor:'rgba(213,245,66,.36)',...glassWeb(8),transform:[{translateX:Animated.multiply(position,(barWidth-10)/items.length)}]}}/>}
       {items.map(([key,title])=>{
         const selected=key===active;
         return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={title}
           accessibilityState={{selected}} onPress={()=>go(key)}
-          style={({pressed})=>({flex:1,alignItems:'center',justifyContent:'center',minHeight:48,
+          style={({pressed})=>({flex:1,alignItems:'center',justifyContent:'center',minHeight:49,
             borderRadius:30,backgroundColor:selected&&barWidth<=10?'rgba(21,21,21,0.09)':pressed?'rgba(21,21,21,0.05)':'transparent'})}>
           <View>
-            <Image source={tabIcons[key]} accessible={false} contentFit="contain" style={{width:25,height:25,opacity:selected?1:0.86}}/>
+            <Image source={tabIcons[key]} accessible={false} contentFit="contain" style={{width:24,height:24,opacity:selected?1:0.86}}/>
             {(key==='search'||key==='radar')&&<View accessible={false} style={{position:'absolute',bottom:-2,right:-5,
               width:9,height:9,borderRadius:5,borderWidth:1.5,borderColor:'white',backgroundColor:'#EA2347'}}/>}
           </View>
+          <Text numberOfLines={1} style={{fontSize:9,lineHeight:12,marginTop:3,fontWeight:selected?'700':'500',color:'#151515'}}>{title}</Text>
         </Pressable>;
       })}
     </View>
@@ -260,7 +262,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
           <Logo/>{!admin&&<PlanTeaser compact open={()=>setPlans(true)}/>}{navigation.map(([key,title])=><Text accessibilityRole="link" style={[s.link,{color:key===base?'#165aa6':'#333'}]} key={key} onPress={()=>go(key)}>{title}</Text>)}
         </ScrollView>}
         <View style={s.fill}>
-          {base!=='chat'&&<><View style={[s.row,{minHeight:isExplore?48:60,flexShrink:0,backgroundColor:'#fff',zIndex:1,gap:4,paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
+          {base!=='chat'&&<><View style={[s.row,{minHeight:isExplore?48:60,flexShrink:0,backgroundColor:intro?'rgba(255,255,255,.83)':'#fff',...(intro?glassWeb(18):{}),zIndex:1,gap:4,paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
             {!intro && base!=='radar' &&
               <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{width:isExplore?32:44,height:44,alignItems:'center',justifyContent:'center'}}><Chevron back/></Pressable>}
             {<Pressable accessibilityLabel="Swaan Jobs" accessibilityRole="link" onPress={()=>go(auth?'welcome':'home')}><Logo size={width<360?88:width<400?96:116}/></Pressable>}
