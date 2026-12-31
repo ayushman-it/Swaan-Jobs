@@ -6,7 +6,7 @@ import {VayuMark} from './VayuMark';
 export function AssistantWidget(){
  const {member}=useSession(),path=usePathname(),{width,height}=useWindowDimensions();
  const {screen}=useGlobalSearchParams<{screen?:string}>();
- const hidden=path==='/assistant'||screen==='chat'||screen==='desktop-chat';
+ const hidden=path==='/assistant'||path==='/times'||screen==='chat'||screen==='desktop-chat';
  const pulse=useRef(new Animated.Value(0)).current;
  const [offset,setOffset]=useState({x:0,y:0});
  const start=useRef(offset),position=useRef(offset);position.current=offset;

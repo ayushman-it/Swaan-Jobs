@@ -112,6 +112,7 @@ export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle}:
   </View>;
 }
 
+export function TimesEntry(){return <Pressable accessibilityRole="button" accessibilityLabel="Swaan Times" onPress={()=>router.push('/times')} style={{backgroundColor:'#151515',borderRadius:10,padding:13,flexDirection:'row',alignItems:'center',gap:9}}><View style={{width:37,height:37,backgroundColor:'#D5F542',borderRadius:8,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,fontWeight:'800'}}>T</Text></View><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'800',color:'white'}}>Swaan <Text style={{color:'#D5F542'}}>Times</Text></Text><Text style={{fontSize:11,color:'#E4E6DF'}}>Career tips · Hiring updates · Creator posts</Text></View><Text style={{fontSize:20,color:'#D5F542'}}>→</Text></Pressable>;}
 export function CategoryGrid({go}:{go:Go}){
   return (
       <View style={[s.card,glassSurface,{padding:10,gap:8,borderRadius:14}]}>
@@ -234,7 +235,7 @@ export function Jobs({id,go}:{id:string;go:Go}) {
     {home && <>
       <View style={s.row}><View style={{flex:1}}><Button glass primary icon="search" label="Find jobs" onPress={()=>go('search')}/></View>
         <View style={{flex:1}}><Button glass dark icon="post" label="Post a vacancy" onPress={()=>go('vacancy')}/></View></View>
-      <CategoryGrid go={go}/>
+      <CategoryGrid go={go}/><TimesEntry/>
       <CandidateHighlight people={[...demoCandidates].sort((a,b)=>Number(b.city===demo.city)-Number(a.city===demo.city))} visit={id=>router.push({pathname:'/',params:{screen:'candidate-public',listing:id}})} seeAll={()=>router.push({pathname:'/',params:{screen:'search',listing:'candidates'}})}/>
       <View><Text style={s.section}>In the spotlight</Text><Text style={s.muted}>Sponsored jobs · Swipe to explore</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12}}>
