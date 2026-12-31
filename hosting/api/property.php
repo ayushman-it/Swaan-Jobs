@@ -23,6 +23,24 @@ function propertyHandle(string $uid,string $method): never {
  if(!$q->fetchColumn())respond(401,['error'=>'Sign in again']);
  $id=$_GET['id']??'';
  if(!is_string($id)||($id!==''&&!preg_match('/^SWP-[A-F0-9]{24}$/D',$id)))respond(422,['error'=>'Invalid property ID']);
+ if(isset($_GET['route'])){
+  if($method!=='POST')respond(405,['error'=>'Method not allowed']);
+  $base=rtrim((string)getenv('SWAAN_OSRM_URL'),'/');
+  if(!$base||parse_url($base,PHP_URL_SCHEME)!=='https'||!function_exists('curl_init'))respond(503,['error'=>'Road routing provider not configured']);
+  $q=$db->prepare('SELECT details FROM property_listings WHERE id=? AND published=1');$q->execute([$id]);$d=$q->fetchColumn();
+  if(!$d)respond(404,['error'=>'Property unavailable']);
+  $dest=json_decode($d,true)['location'];
+  $p=json_decode(file_get_contents('php://input',false,null,0,2048),true);
+  $lat=propertyNumber($p['lat']??null,-85,85);$lon=propertyNumber($p['lon']??null,-180,180);
+  $last=(int)($_SESSION['property_route_at']??0);if(time()-$last<5)respond(429,['error'=>'Please retry in a few seconds']);$_SESSION['property_route_at']=time();session_write_close();
+  $url=$base.'/route/v1/driving/'.sprintf('%.6F,%.6F;%.6F,%.6F',$lon,$lat,$dest['lon'],$dest['lat']).'?overview=simplified&geometries=geojson&steps=false';
+  $ch=curl_init($url);curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>12,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_FOLLOWLOCATION=>false]);$raw=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
+  $result=is_string($raw)&&strlen($raw)<2000000?json_decode($raw,true):null;
+  $r=$result['routes'][0]??null;if($status!==200||($result['code']??'')!=='Ok'||!is_array($r))respond(503,['error'=>'Road route unavailable']);
+  $coords=$r['geometry']['coordinates']??[];if(count($coords)<2||count($coords)>5000)respond(503,['error'=>'Route geometry unavailable']);
+  $points=[];foreach($coords as $v){if(!is_array($v)||count($v)<2||!is_numeric($v[0])||!is_numeric($v[1])||abs($v[0])>180||abs($v[1])>85)respond(503,['error'=>'Invalid route']);$points[]=['lon'=>(float)$v[0],'lat'=>(float)$v[1]];}
+  respond(200,['points'=>$points,'distanceKm'=>round($r['distance']/1000,1),'minutes'=>(int)ceil($r['duration']/60)]);
+ }
  if($method==='GET'){
   $mine=isset($_GET['mine']);
   $sql='SELECT id,owner,city,kind,offer,price,details,published,updated FROM property_listings WHERE '.($mine?'owner=?':'published=1');
@@ -60,7 +78,14 @@ function propertyHandle(string $uid,string $method): never {
  $published=($p['published']??false)===true;
  if($published&&($p['locationConsent']??false)!==true)respond(422,['error'=>'Consent to publish property location is required']);
  $photos=$p['photos']??[];if(!is_array($photos)||count($photos)>8)respond(422,['error'=>'Maximum eight photos']);
- foreach($photos as $photo){if(!is_string($photo)||strlen($photo)>1500||!filter_var($photo,FILTER_VALIDATE_URL)||parse_url($photo,PHP_URL_SCHEME)!=='https'||parse_url($photo,PHP_URL_USER)!==null)respond(422,['error'=>'Use HTTPS photo URLs']);}
+ foreach($photos as $photo){
+  if(!is_string($photo))respond(422,['error'=>'Invalid photo']);
+  if(str_starts_with($photo,'data:image/jpeg;base64,')){
+   if(strlen($photo)>220000)respond(422,['error'=>'Photo too large']);
+   $bytes=base64_decode(substr($photo,23),true);$info=$bytes!==false?@getimagesizefromstring($bytes):false;
+   if(!$info||$info[2]!==IMAGETYPE_JPEG||$info[0]>1000||$info[1]>1000)respond(422,['error'=>'Invalid JPEG photo']);
+  }elseif(strlen($photo)>1500||!filter_var($photo,FILTER_VALIDATE_URL)||parse_url($photo,PHP_URL_SCHEME)!=='https'||parse_url($photo,PHP_URL_USER)!==null)respond(422,['error'=>'Use HTTPS photo URLs']);
+ }
  $phone=propertyText($p['phone']??'',20);
  if($phone!==''&&!preg_match('/^[6-9][0-9]{9}$/D',$phone))respond(422,['error'=>'Invalid contact number']);
  if(($p['contactConsent']??false)!==true)$phone='';

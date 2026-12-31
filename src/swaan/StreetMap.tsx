@@ -81,6 +81,7 @@ export function StreetMap({city,jobs:all=[],candidates=[],open,openCandidate,ini
   const [failed,fail]=useState(false);
   const [retry,reload]=useState(0);
   const [{width,height},measure]=useState({width:0,height:0});
+  useEffect(()=>{if(!propertyMode||routePoints.length<2||!width||!height)return;const pts=routePoints.map(project);const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const fit=Math.floor(Math.log2(Math.min(Math.max(80,width-120)/Math.max(1e-9,x1-x0),Math.max(80,height-100)/Math.max(1e-9,y1-y0))/256));zoom(Math.max(4,Math.min(18,fit)));set({x:(x0+x1)/2,y:(y0+y1)/2});},[propertyMode,routePoints,width,height]);
   const scale=256*2**z;
   const start=useRef(center);
   const current=useRef({center,scale,onMove});
