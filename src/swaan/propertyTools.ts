@@ -7,7 +7,7 @@ export function matchingProperties(list:readonly PropertyListing[], f:PropertyFi
 }
 // Draft-only layout in local metric coordinates, not cadastral or geographic boundaries.
 // The input is a surveyed rectangular usable area, excluding roads/setbacks.
-export type DraftPlot={number:number; x:number;y:number;width:number;depth:number;areaSqFt:number;status:'available'};
+export type DraftPlot={number:number; x:number;y:number;width:number;depth:number;areaSqFt:number;status:'available'|'booked'|'sold'};
 export function generateRectangularDraft(width:number,depth:number,plotWidth:number,plotDepth:number):DraftPlot[]{
   const values=[width,depth,plotWidth,plotDepth];
   if(values.some(v=>!Number.isFinite(v)||v<=0)) throw new Error('Positive finite dimensions required');

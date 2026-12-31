@@ -64,7 +64,19 @@ function propertyHandle(string $uid,string $method): never {
  $phone=propertyText($p['phone']??'',20);
  if($phone!==''&&!preg_match('/^[6-9][0-9]{9}$/D',$phone))respond(422,['error'=>'Invalid contact number']);
  if(($p['contactConsent']??false)!==true)$phone='';
- $d=['title'=>$title,'areaSqFt'=>$area,'location'=>['lat'=>$lat,'lon'=>$lon],'photos'=>array_values($photos),'description'=>propertyText($p['description']??'',5000),'locality'=>propertyText($p['locality']??'',150),'facilities'=>propertyText($p['facilities']??'',500),'seller'=>propertyText($p['seller']??'',100),'phone'=>$phone];
+ $layout=$p['layout']??null;
+ if($layout!==null){
+  if($kind!=='plot'||!is_array($layout))respond(422,['error'=>'Plot layouts require a plot listing']);
+  $w=propertyNumber($layout['width']??null,1,100000);$h=propertyNumber($layout['depth']??null,1,100000);
+  $pw=propertyNumber($layout['plotWidth']??null,1,$w);$ph=propertyNumber($layout['plotDepth']??null,1,$h);
+  $cols=(int)floor($w/$pw);$rows=(int)floor($h/$ph);$n=$cols*$rows;
+  if($n<1||$n>500)respond(422,['error'=>'Layout must contain 1–500 plots']);
+  $statuses=$layout['statuses']??[];
+  if(!is_array($statuses)||count($statuses)!==$n)respond(422,['error'=>'Invalid inventory']);
+  foreach($statuses as $status)if(!in_array($status,['available','booked','sold'],true))respond(422,['error'=>'Invalid plot status']);
+  $layout=['width'=>$w,'depth'=>$h,'plotWidth'=>$pw,'plotDepth'=>$ph,'statuses'=>array_values($statuses)];
+ }
+ $d=['layout'=>$layout,'title'=>$title,'areaSqFt'=>$area,'location'=>['lat'=>$lat,'lon'=>$lon],'photos'=>array_values($photos),'description'=>propertyText($p['description']??'',5000),'locality'=>propertyText($p['locality']??'',150),'facilities'=>propertyText($p['facilities']??'',500),'seller'=>propertyText($p['seller']??'',100),'phone'=>$phone];
  if($method==='POST'){
   if($id!=='')respond(422,['error'=>'Unexpected ID']);
   $id='SWP-'.strtoupper(bin2hex(random_bytes(12)));
