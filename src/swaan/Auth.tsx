@@ -16,6 +16,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
   const [draft,change]=useState<Form>({});
   const [busy,wait]=useState(false);
   const [sent,setSent]=useState(false);
+  const [spamNotice,setSpamNotice]=useState(false);
   const [seconds,count]=useState(0);
   const [reveal,show]=useState(false);
   const [useOtpLogin,setUseOtpLogin]=useState(true);
@@ -24,6 +25,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
   if(prevBase!==base){
     setPrevBase(base);
     setSent(false);
+    setSpamNotice(false);
     count(0);
     change(old=>({...old,'Verification code':''}));
   }
@@ -52,7 +54,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
     router.replace({pathname:'/',params:{screen:returnTo||(listing?'job':'home'),...(listing?{listing}:{})}});
   }
   async function submit(resend=false){
-    if(locked.current)return;
+    if(locked.current||spamNotice)return;
     if(!resend&&!sent&&!form.check(stepFields))return;
     if(!resend&&sent&&!form.check(modalFields))return;
     if((signup||forgot)&&!otp){
@@ -64,8 +66,8 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
       if((signup||forgot||codeLogin)&&otp&&(!sent||resend)){
         await requestCode(email,codeLogin?'login':signup?'signup':'reset');
         change(old=>({...old,'Verification code':''}));
-        form.reset();setSent(true);count(60);
-        notify({message:'Check your email for a 6-digit verification code. If you can’t find it, check Spam or Junk.'});return;
+        form.reset();setSpamNotice(true);setSent(true);count(60);
+        return;
       }
       if(codeLogin){
         if(!sent)return;
@@ -84,7 +86,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
       form.reject(/expired code|invalid code|six-digit|code is incorrect|code has expired|code attempts|verification session/i.test(message)?'Verification code':/incorrect email or password/i.test(message)?'Password':/email/i.test(message)?'Email address':'',message);
     }finally{locked.current=false;wait(false);}
   }
-  const closeModal=()=>{if(!busy){setSent(false);change(old=>({...old,'Verification code':''}));form.reset();}};
+  const closeModal=()=>{if(!busy){if(spamNotice){setSpamNotice(false);return;}setSent(false);setSpamNotice(false);change(old=>({...old,'Verification code':''}));form.reset();}};
   const action=forgot?'Send code':codeLogin?'Send verification code':signup?'Send verification code':'Sign in';
   const modalAction=forgot?'Reset password':codeLogin?'Verify & sign in':'Verify & create account';
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:12,paddingBottom:48,width:"100%",maxWidth:480,alignSelf:"center"}}>
@@ -96,7 +98,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
     {(signup||forgot)&&!otp&&<View style={[s.card,{backgroundColor:'#F5F6F1',borderColor:'#E4E6DF'}]}>
       <Text accessibilityRole="alert" style={{fontSize:13,lineHeight:19,color:'#151515'}}>Email OTP verification is temporarily unavailable. Please try again shortly.</Text>
     </View>}
-    {!forgot&&!signup&&otp&&<View accessibilityRole="tablist" style={{flexDirection:'row',borderWidth:1,borderColor:'#E4E6DF',backgroundColor:'white',padding:3,gap:3}}>{[false,true].map(mode=><Pressable key={String(mode)} accessibilityRole="tab" accessibilityState={{selected:useOtpLogin===mode}} disabled={busy} onPress={()=>{form.reset();setSent(false);count(0);setUseOtpLogin(mode);}} style={{flex:1,minHeight:38,backgroundColor:useOtpLogin===mode?'#D5F542':'white',flexDirection:'row',gap:6,alignItems:'center',justifyContent:'center'}}><AuthIcon name={mode?'mail':'lock'} size={16}/><Text style={{fontSize:13,fontWeight:'700'}}>{mode?'Email code':'Password'}</Text></Pressable>)}</View>}
+    {!forgot&&!signup&&otp&&<View accessibilityRole="tablist" style={{flexDirection:'row',borderWidth:1,borderColor:'#E4E6DF',backgroundColor:'white',padding:3,gap:3}}>{[false,true].map(mode=><Pressable key={String(mode)} accessibilityRole="tab" accessibilityState={{selected:useOtpLogin===mode}} disabled={busy} onPress={()=>{form.reset();setSent(false);setSpamNotice(false);count(0);setUseOtpLogin(mode);}} style={{flex:1,minHeight:38,backgroundColor:useOtpLogin===mode?'#D5F542':'white',flexDirection:'row',gap:6,alignItems:'center',justifyContent:'center'}}><AuthIcon name={mode?'mail':'lock'} size={16}/><Text style={{fontSize:13,fontWeight:'700'}}>{mode?'Email code':'Password'}</Text></Pressable>)}</View>}
     <View style={[s.card,{padding:14,gap:14,borderWidth:1,borderColor:'#E4E6DF'}]}>
     {(!forgot||otp)&&stepFields.map((key,i)=>{
       const pass=/password/i.test(key),mail=key==='Email address';
@@ -124,7 +126,19 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
     <Button label={forgot?'Back to sign in':signup?'Sign in':'Create an account'} onPress={()=>go(forgot||signup?'sign-in':'sign-up')}/>
     <Text style={{fontSize:12,color:'#555',textAlign:'center',lineHeight:19}}>Learn how Swaan Jobs handles your information. <Text accessibilityRole="link" style={s.link} onPress={()=>void Linking.openURL('https://swaanjobs.cuboidsoft.in/website/privacy/').catch(()=>notify({message:'Could not open Privacy Policy'}))}>Privacy Policy</Text></Text>
     <Panel open={sent} close={closeModal}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:14}}>
+      {spamNotice?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:14}}>
+        <View style={{width:52,height:52,backgroundColor:"#D5F542",alignItems:"center",justifyContent:"center"}}><AuthIcon name="mail" size={28}/></View>
+        <Text accessibilityRole="header" style={{fontSize:23,fontWeight:"700",lineHeight:32,color:"#151515"}}>OTP के लिए अपना ईमेल देखें</Text>
+        <Text style={{fontSize:15,lineHeight:24,color:"#404435"}}>अगर आपने सही ईमेल पता डाला है, तो उस पर 6 अंकों का OTP भेजने का अनुरोध किया गया है।</Text>
+        <Text selectable style={{fontSize:14,fontWeight:"700",color:"#151515"}}>{email}</Text>
+        <View style={{backgroundColor:"#F0F5DE",borderLeftWidth:4,borderLeftColor:"#A7C21D",padding:14,gap:8}}>
+          <Text style={{fontSize:18,lineHeight:27,fontWeight:"700",color:"#151515"}}>Inbox में OTP नहीं मिला?</Text>
+          <Text style={{fontSize:16,lineHeight:26,color:"#151515"}}>अपने Gmail या ईमेल ऐप का Spam (स्पैम) या Junk फोल्डर ज़रूर चेक करें।</Text>
+          <Text style={{fontSize:14,lineHeight:23,color:"#404435"}}>अगर Swaan Jobs का ईमेल वहाँ मिले, तो उसे Not spam (स्पैम नहीं है) चुनें।</Text>
+        </View>
+        <Text style={{fontSize:13,lineHeight:21,color:"#555"}}>सबसे नया OTP इस्तेमाल करें। OTP 10 मिनट तक मान्य है। इसे किसी के साथ साझा न करें।</Text>
+        <Button primary label="ठीक है, OTP दर्ज करें" onPress={()=>setSpamNotice(false)}/>
+      </ScrollView>:<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:14}}>
         <View style={[s.row,{justifyContent:'space-between'}]}>
           <View style={{flex:1,flexDirection:"row",alignItems:"center",gap:8}}><AuthIcon name="shield" size={24}/><Text accessibilityRole="header" style={s.title}>Verify your email</Text></View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close verification modal" onPress={closeModal}
@@ -133,7 +147,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
           </Pressable>
         </View>
         <Text style={s.muted}>We sent a 6-digit verification code to <Text style={{fontWeight:'700',color:'#151515'}}>{email}</Text>. Enter the latest code within 10 minutes. Resending replaces the previous code. Keep this app or browser open.</Text>
-        <View style={{flexDirection:'row',alignItems:'flex-start',gap:8,backgroundColor:'#F0F5DE',padding:10}}><AuthIcon name="mail" size={18}/><Text style={{flex:1,fontSize:12,lineHeight:18,color:'#404435'}}>Can't find the email? Check your Spam or Junk folder too. Mark it as not spam if you find it there.</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="OTP नहीं मिला? Spam या Junk चेक करें" onPress={()=>setSpamNotice(true)} style={{flexDirection:"row",alignItems:"flex-start",gap:8,backgroundColor:"#F0F5DE",padding:12,minHeight:44}}><AuthIcon name="mail" size={20}/><View style={{flex:1,gap:3}}><Text style={{fontSize:14,lineHeight:22,fontWeight:"700",color:"#151515"}}>OTP नहीं मिला? Spam / Junk चेक करें।</Text><Text style={{fontSize:12,lineHeight:19,color:"#404435"}}>पूरी जानकारी के लिए यहाँ टैप करें।</Text></View></Pressable>
         {modalFields.map((key,i)=>{
           const pass=/password/i.test(key),code=key==='Verification code';
           return <View key={key} style={{gap:6}}>
@@ -161,7 +175,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
             {seconds?'Resend in '+seconds+'s':'Resend code'}
           </Text>
         </View>
-      </ScrollView>
+      </ScrollView>}
     </Panel>
   </ScrollView>;
 }
