@@ -43,16 +43,17 @@ export function SwitchTrack({checked}:{checked:boolean}){
   </View>;
 }
 
-export function PageMotion({children}:{children:ReactNode}){
+export function PageMotion({children,staticLayout=false}:{children:ReactNode;staticLayout?:boolean}){
   const fade=useRef(new Animated.Value(1)).current;
   const reduced=useReduced();
   useFocusEffect(useCallback(()=>{
-    if(reduced){fade.setValue(1);return;}
+    if(reduced||staticLayout){fade.setValue(1);return;}
     fade.setValue(0);
     const run=timing(fade,1,165);
     run.start();
     return ()=>run.stop();
-  },[fade,reduced]));
+  },[fade,reduced,staticLayout]));
+  if(staticLayout)return <View style={{flex:1,minHeight:0}}>{children}</View>;
   return <Animated.View style={{flex:1,opacity:fade,transform:[{translateY:fade.interpolate({inputRange:[0,1],outputRange:[6,0]})}]}}>{children}</Animated.View>;
 }
 

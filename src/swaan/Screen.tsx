@@ -151,15 +151,26 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
   useEffect(()=>{
     if(Platform.OS!=='web'||base!=='chat')return;
     const viewport=window.visualViewport;
-    const root=document.getElementById('root');
-    if(!root||!viewport)return;
-    const old=root.style.height;
+    const element=document.getElementById('swaan-chat');
+    if(!element)return;
+    const previous=element.getAttribute('style');
+    const properties=['position','top','left','width','height','min-height','max-height','overflow'] as const;
+    const old=properties.map(key=>[key,element.style.getPropertyValue(key)] as const);
+    let frame=0;
     const adjust=()=>{
-      if(viewport.scale===1)root.style.height=Math.round(viewport.height)+'px';
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        if(viewport&&viewport.scale!==1)return;
+        Object.assign(element.style,{position:'fixed',top:(viewport?.offsetTop||0)+'px',left:(viewport?.offsetLeft||0)+'px',width:(viewport?.width||window.innerWidth)+'px',height:(viewport?.height||window.innerHeight)+'px',minHeight:'0',maxHeight:'none',overflow:'hidden'});
+      });
     };
     adjust();
-    viewport.addEventListener('resize',adjust);
-    return ()=>{viewport.removeEventListener('resize',adjust);root.style.height=old;};
+    viewport?.addEventListener('resize',adjust);
+    viewport?.addEventListener('scroll',adjust);
+    window.addEventListener('resize',adjust);
+    document.addEventListener('focusin',adjust);
+    document.addEventListener('focusout',adjust);
+    return ()=>{cancelAnimationFrame(frame);viewport?.removeEventListener('resize',adjust);viewport?.removeEventListener('scroll',adjust);window.removeEventListener('resize',adjust);document.removeEventListener('focusin',adjust);document.removeEventListener('focusout',adjust);for(const [key,value] of old){if(value)element.style.setProperty(key,value);else element.style.removeProperty(key);}if(previous===null&&!element.getAttribute('style'))element.removeAttribute('style');};
   },[base]);
   const desktop = id.startsWith('desktop-');
   const admin = id.startsWith('admin-')||['create-edit-coupon','coupon-details','coupon-management'].includes(id);
@@ -255,8 +266,8 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
     const [label,target]=spec.actions[i];
     return <Button key={label} primary={i===0} label={busy&&i===0?(base==='sign-up'?'Creating account…':'Signing in…'):label} onPress={()=>act(label,target,i)}/>;
   };
-  return <SafeAreaView edges={hasTabs?['top','left','right']:undefined} nativeID={hasTabs?'swaan-tab-screen':base==='chat'?'swaan-chat':'swaan-screen'} style={[s.fill,{backgroundColor:'#F5F6F1'}]}>
-    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+  return <SafeAreaView edges={hasTabs?['top','left','right']:base==='chat'&&Platform.OS==='web'?['top','left','right']:undefined} nativeID={hasTabs?'swaan-tab-screen':base==='chat'?'swaan-chat':'swaan-screen'} style={[s.fill,{backgroundColor:'#F5F6F1'}]}>
+    <KeyboardAvoidingView style={{flex:1,minHeight:0}} behavior={Platform.OS==='ios'?'padding':undefined}>
       <View style={{flex:1,flexDirection:'row',width:'100%',maxWidth:base==='radar'?undefined:sidebar?1180:620,alignSelf:'center'}}>
         {sidebar&&<ScrollView style={{maxWidth:245,backgroundColor:'#fafafa'}} contentContainerStyle={{padding:22,gap:6}}>
           <Logo/>{!admin&&<PlanTeaser compact open={()=>setPlans(true)}/>}{navigation.map(([key,title])=><Text accessibilityRole="link" style={[s.link,{color:key===base?'#165aa6':'#333'}]} key={key} onPress={()=>go(key)}>{title}</Text>)}
@@ -281,7 +292,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
           </View>
           </>}
           {base==='home'&&member&&!!accountId&&<PushWelcome account={accountId}/>}
-          <PageMotion>
+          <PageMotion staticLayout={base==='chat'}>
           {hosted&&['sign-in','sign-up','forgot-password'].includes(base)?<Auth base={base} go={go} listing={listing} returnTo={returnTo}/>:
            base==='courses'||base==='upload-course'?<Suspense fallback={<Loading/>}><Courses upload={base==='upload-course'} go={go}/></Suspense>:
            !member&&['applications','application-details','withdraw-application','withdrawn'].includes(base)?<DemoTracking go={go} listing={listing}/>:!member&&['search','candidates'].includes(base)?<DemoExplore go={go} listing={base==='candidates'?'candidates':listing} headerSearch={exploreQuery} onSearch={setExploreQuery}/>:member||['alerts','notifications-read','products','my-job-profiles','create-job-profile','resume-manager','my-skill-listings','create-skill-listing','edit-skill-listing','discover-skills'].includes(base)?<Workspace base={base} go={go} listing={listing} headerSearch={isExplore?exploreQuery:undefined} onSearch={isExplore?setExploreQuery:undefined}/>:base==='candidate-public'?<DemoCandidate go={go} listing={listing}/>:base==='company-public'?<DemoCompany go={go}/>:base==='job'?<DemoJob listing={listing} go={go}/>:base==='radar'?<Radar key={demo.city} go={go}/>:
