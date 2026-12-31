@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ComponentRef} from 'react';
 import {View,Text,TextInput,Pressable,ScrollView,Platform,Linking,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {router,useLocalSearchParams} from 'expo-router';
@@ -40,7 +40,7 @@ function PropertyContent({cityDefault,startForm}:{cityDefault:string;startForm:b
  const [contactSheet,setContactSheet]=useState('');
  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
  const galleryWidth=Math.min(640,screenWidth)-24;
- const galleryRef=useRef<ScrollView>(null);
+ const galleryRef=useRef<ComponentRef<typeof ScrollView>>(null);
  const [showDemo,setShowDemo]=useState(false);
  const demoRows=showDemo?matchingProperties(samples,{city,kind:kind||undefined,offer,minPrice:min?Number(min):0,maxPrice:max?Number(max):Number.MAX_SAFE_INTEGER}) as Listing[]:[];
  const visible=[...matchingProperties(list,{city,kind:kind||undefined,offer,minPrice:min?Number(min):0,maxPrice:max?Number(max):Number.MAX_SAFE_INTEGER}) as Listing[],...demoRows];
