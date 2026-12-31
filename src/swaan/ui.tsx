@@ -156,22 +156,13 @@ export function InstallApp(){
 
 export function ShareApp(){
   const [hint,setHint]=useState('');
-  const [file,setFile]=useState<File>();
   const url='https://swaanjobs.cuboidsoft.in/';
-  useEffect(()=>{
-    if(Platform.OS==='web'&&typeof navigator.canShare==='function'){
-      fetch('/swaan-share.png').then(r=>r.blob()).then(blob=>{
-        if(blob.type==='image/png')setFile(new File([blob],'Swaan-Jobs.png',{type:blob.type}));
-      }).catch(()=>{});
-    }
-  },[]);
   async function share(){
     try{
       const title='Swaan Jobs',text='Explore nearby jobs on an interactive map, build your professional profile and apply for work. Employers can post openings and connect with local talent on Swaan Jobs.';
       if(Platform.OS!=='web')await Share.share({title,message:text+' '+url});
       else if(navigator.share){
-        if(file&&navigator.canShare?.({files:[file]}))await navigator.share({title,text:text+' '+url,files:[file]});
-        else await navigator.share({title,text,url});
+        await navigator.share({title,text,url});
       }else{await navigator.clipboard.writeText(title+'\n'+text+'\n'+url);setHint('Description and link copied');}
     }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setHint(url);}
   }
