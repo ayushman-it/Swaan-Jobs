@@ -260,7 +260,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
   }
   const navigation=admin?ids.filter(k=>k.startsWith('admin-')).map(k=>[k,screens[k].title]) :[...tabs,['search','Explore'],['employer','Hiring'],['discover-skills','Swaan Skills'],['menu','Menu'],...(member?[]:[['mobile-directory','All screens']])];
   const sidebar = wide&&!auth&&!directory;
-  const hasTabs=!sidebar&&!auth&&!directory&&base!=='chat';
+  const hasTabs=!sidebar&&!auth&&!directory&&base!=='chat'&&base!=='job';
   const intro = base==='home';
   const google=-1;
   const action=(i:number)=>{
@@ -274,7 +274,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
           <Logo/>{!admin&&<PlanTeaser compact open={()=>setPlans(true)}/>}{navigation.map(([key,title])=><Text accessibilityRole="link" style={[s.link,{color:key===base?'#165aa6':'#333'}]} key={key} onPress={()=>key==='times'?router.push('/times'):go(key)}>{title}</Text>)}
         </ScrollView>}
         <View style={s.fill}>
-          {base!=='chat'&&<><View style={[s.row,{minHeight:isExplore?48:60,flexShrink:0,backgroundColor:intro?'rgba(255,255,255,.83)':'#fff',...(intro?glassWeb(18):{}),zIndex:1,gap:4,paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
+          {base!=='chat'&&base!=='job'&&<><View style={[s.row,{minHeight:isExplore?48:60,flexShrink:0,backgroundColor:intro?'rgba(255,255,255,.83)':'#fff',...(intro?glassWeb(18):{}),zIndex:1,gap:4,paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
             {!intro && base!=='radar' &&
               <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{width:isExplore?32:44,height:44,alignItems:'center',justifyContent:'center'}}><Chevron back/></Pressable>}
             {<Pressable accessibilityLabel="Swaan Jobs" accessibilityRole="link" onPress={()=>go(auth?'welcome':'home')}><Logo size={width<360?88:width<400?96:116}/></Pressable>}

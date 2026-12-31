@@ -92,24 +92,20 @@ export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
   </View></>;
 }
 
-export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle}:{
-  title:string;company:string;city:string;pay?:string;tags:(string|undefined)[];open:()=>void;logo?:string|number;saved:boolean;toggle:()=>void;
+export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle,created}:{
+ title:string;company:string;city:string;pay?:string;tags:(string|undefined)[];open:()=>void;logo?:string|number;saved:boolean;toggle:()=>void;created?:string;
 }){
-  return <View style={{gap:10}}>
-    <View style={s.row}>
-      <Pressable accessibilityRole="button" onPress={open} style={[s.row,{flex:1}]}>
-        {logo?<Image source={logo} contentFit="contain" style={{width:42,height:42}}/>:<Portrait value="initials" name={company} size={42}/>}
-        <View style={{flex:1,gap:3}}><Text numberOfLines={2} style={s.section}>{title}</Text>
-          <Text numberOfLines={1} style={[s.muted,{fontSize:13}]}>{company} · {city}</Text></View>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave job':'Save job'} accessibilityState={{selected:saved}} onPress={toggle}
-        style={{padding:8,backgroundColor:saved?'#D5F542':'#F5F6F1'}}><Image source={{uri:mark(saved)}} style={{width:18,height:18}}/></Pressable>
+ return <View style={{flexDirection:'row',gap:10,alignItems:'flex-start'}}>
+  <Pressable accessibilityRole="button" onPress={open} style={{flex:1,flexDirection:'row',gap:11,alignItems:'flex-start'}}>
+    <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>{logo?<Image source={typeof logo==='string'?{uri:logo}:logo} contentFit="contain" style={{width:36,height:36}}/>:<Portrait value="initials" name={company} size={42}/>}</View>
+    <View style={{flex:1,minWidth:0,gap:5}}><Text numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:'800',color:'#151515'}}>{title}</Text><Text numberOfLines={1} style={{fontSize:13,color:'#45483E'}}>{company}</Text>
+    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:4}}><Image source={{uri:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#62675C" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>')}} style={{width:15,height:15}}/><Text numberOfLines={2} style={{flex:1,fontSize:12,color:'#62675C'}}>{city}</Text></View>
+    <Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{[pay,...tags.filter(Boolean).slice(0,2)].filter(Boolean).join(' · ')||'Salary not disclosed'}</Text>
+    {!!created&&<Text style={{fontSize:11,color:'#73766E',marginTop:4}}>Posted {created.slice(0,10)}</Text>}
     </View>
-    <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>
-      {tags.filter(Boolean).slice(0,3).map((tag,i)=><Text numberOfLines={1} key={i} style={{maxWidth:'100%',fontSize:12,padding:6,backgroundColor:'#F5F6F1'}}>{tag}</Text>)}
-    </View>
-    <Text style={{borderTopWidth:1,borderColor:'#E4E6DF',paddingTop:10,fontSize:15,fontWeight:'700'}}>{pay||'Salary on request'}</Text>
-  </View>;
+  </Pressable>
+  <Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave job':'Save job'} accessibilityState={{selected:saved}} onPress={toggle} hitSlop={5} style={{padding:5}}><Image source={{uri:mark(saved)}} style={{width:19,height:19}}/></Pressable>
+ </View>;
 }
 
 export function TimesEntry(){return <Pressable accessibilityRole="button" accessibilityLabel="Swaan Times" onPress={()=>router.push('/times')} style={{backgroundColor:'#151515',borderRadius:10,padding:13,flexDirection:'row',alignItems:'center',gap:9}}><View style={{width:37,height:37,backgroundColor:'#D5F542',borderRadius:8,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,fontWeight:'800'}}>T</Text></View><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'800',color:'white'}}>Swaan <Text style={{color:'#D5F542'}}>Times</Text></Text><Text style={{fontSize:11,color:'#E4E6DF'}}>Career tips · Hiring updates · Creator posts</Text></View><Text style={{fontSize:20,color:'#D5F542'}}>→</Text></Pressable>;}
@@ -257,14 +253,13 @@ export function Jobs({id,go}:{id:string;go:Go}) {
       <View style={[s.row,{flexWrap:'wrap'}]}>{['All locations','Remote',demo.city].map(item=><Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:filter===item}} onPress={()=>setFilter(item)} style={{borderWidth:1,borderColor:'#E4E6DF',paddingHorizontal:10,paddingVertical:7,backgroundColor:filter===item?'#D5F542':'white'}}><Text style={{fontSize:12,color:'#151515'}}>{item}</Text></Pressable>)}</View>
     </>}
     {!results.length && <EmptyState kind="work" title="No jobs found" detail="Try a different category or location." label="Browse all jobs" action={()=>{setQuery('');setFilter('All locations');go('search');}}/>}
-    {results.map(job=>home||search?<View style={s.card} key={job.index}>
+    {results.map(job=>home||search?<View style={[s.card,{borderWidth:1,borderColor:'#E4E6DF',borderRadius:10,padding:13}]} key={job.index}>
       <JobSummary title={job.role} company={job.company} city={job.city} pay={job.pay} tags={['Full-time',job.tag]} logo={job.logo}
         open={()=>open(job.index)} saved={demo.saved.includes(job.index)} toggle={()=>{
           const saved=demo.saved.includes(job.index);
           update({saved:saved?demo.saved.filter(i=>i!==job.index):[...demo.saved,job.index]});
           notify({message:saved?'Removed from saved jobs':'Job saved'});
         }}/>
-      <Button primary label="View job details" onPress={()=>open(job.index)}/>
     </View>:<View key={job.index} style={s.card}>
       <Pressable accessibilityRole="button" disabled={detail} onPress={()=>open(job.index)} style={s.row}>
         {!!job.logo && <Image source={job.logo} style={{width:42,height:42}}/>}

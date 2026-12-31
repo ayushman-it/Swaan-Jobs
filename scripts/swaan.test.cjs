@@ -84,7 +84,7 @@ for(const size of [320,390,1280]) test('React Native Web render at '+size,()=>{
     if(id==='chat'){assert.ok(html.includes('Write a message'));assert.equal(html.split('Hi Alex').length,2);}
     if(id==='alerts')for(const text of ['Filter Notifications','No notifications yet'])assert.ok(html.includes(text),text);
     if(id==='inbox-list'){assert.match(html,/Chat actions for Daily Crumb/);assert.ok(html.includes('Meera'));assert.ok(html.includes('Daily Crumb'));assert.ok(!html.includes('HR invitation'));}
-    if(id==='job'&&size===390)for(const label of ['Home','Job Map','Times','Inbox','Profile'])assert.ok(html.includes('aria-label="'+label+'"'),label);
+    if(id==='home'&&size===390)for(const label of ['Home','Job Map','Times','Inbox','Profile'])assert.ok(html.includes('aria-label="'+label+'"'),label);
     if(id==='job')for(const label of ['Apply Now','Share','Save','Follow','About the role','Skills &amp; requirements'])assert.ok(html.includes(label),label);
   }
 });

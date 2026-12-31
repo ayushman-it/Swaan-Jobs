@@ -25,7 +25,7 @@ import {Animated,AccessibilityInfo,Linking,AppState,Platform,Pressable,ScrollVie
 import {api,changePassword,deleteAccount,initial,useSession} from './session';
 import {ShareApp,PremiumDetails,Button,FormStepper,s,type Go} from './ui';
 
-type Entry={publicId?:string;extra?:string;active?:number;archived?:number;radar?:number;boostUntil?:number;contactPhone?:string;whatsapp?:string;hrNote?:string;headline?:string;certificates?:string;achievements?:string;resumePublic?:number;individual?:number;visible?:number;projects?:string;availability?:string;lat?:number;lon?:number;category?:string;status?:string;pay?:string;schedule?:string;experience?:string;skills?:string;saved?:number;id:number;owner:string;kind:string;title:string;detail:string;city:string;photo:number;resume:number;applied:number};
+type Entry={created?:string;publicId?:string;extra?:string;active?:number;archived?:number;radar?:number;boostUntil?:number;contactPhone?:string;whatsapp?:string;hrNote?:string;headline?:string;certificates?:string;achievements?:string;resumePublic?:number;individual?:number;visible?:number;projects?:string;availability?:string;lat?:number;lon?:number;category?:string;status?:string;pay?:string;schedule?:string;experience?:string;skills?:string;saved?:number;id:number;owner:string;kind:string;title:string;detail:string;city:string;photo:number;resume:number;applied:number};
 type Person={publicId?:string;publicEmail?:string;businessEmail?:string;followerCount?:number;followingCount?:number;saved?:number;avatar?:string;id:string;name:string;following:number;follower:number};
 type PlanState={tier:'free'|'plus'|'pro';period?:string;hours:number;limits:Record<string,number>;used:Record<string,number>;reset:number;ends?:number;cancelled?:boolean;contacts?:string[];
   activity?:{actor:string;entry:number;kind:string;stamp:number}[];stats?:{visitors:number;followers:number;applications:number};performance?:{title:string;saves:number;applications:number}[]};
@@ -658,7 +658,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     if(choosing&&!own&&!job.applied)return <ApplyReview download={web?download:undefined} job={job} profiles={eligible} current={current} pick={pick} busy={busy} error={error}
       submit={()=>{if(current)void save('apply','Application sent',job.id,{profile:String(current.id)});}}
       close={()=>choose(false)} create={()=>go(profiles.length?'my-job-profiles':'create-job-profile')}/>;
-    return <JobDetail job={job} company={employer(job)} logo={job.individual?undefined:companies[job.owner]?.logo} listing={String(job.id)} saved={!!job.saved}
+    return <JobDetail job={job} company={employer(job)} logo={job.individual?undefined:companies[job.owner]?.logo} listing={String(job.id)} saved={!!job.saved} similar={()=>go('search')}
       following={!!owner?.following} follow={own?undefined:()=>save(owner?.following?'unfollow':'follow',owner?.following?'Unfollowed':'Following '+name(job.owner),0,{peer:job.owner})}
       save={()=>save(job.saved?'unsave':'save',job.saved?'Removed from saved jobs':'Job saved',job.id)}
       label={own?'View applications':job.applied?'Track application':'Apply Now'} apply={()=>own?manage(job.id):job.applied?router.push({pathname:'/',params:{screen:'applications',listing:String(job.id)}}):choose(true)}>
@@ -863,16 +863,12 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       {shown.slice(0,limit).map(e=>base==='resume-manager'?<View key={e.id} style={s.card}>
         <Text style={s.section}>{e.title}</Text><Text style={s.muted}>{e.resume?'Résumé attached':'No résumé attached'}</Text>
         {files(e)}
-      </View>:home||category?<View key={e.id} style={[s.card,{gap:11}]}>
+      </View>:home||category?<View key={e.id} style={[s.card,{gap:8,borderWidth:1,borderColor:'#E4E6DF',borderRadius:10,padding:13}]}>
         {!!e.boostUntil&&<Text style={{alignSelf:'flex-start',fontSize:12,fontWeight:'700',backgroundColor:'#D5F542',padding:5}}>↗ Boosted vacancy</Text>}
-        <JobSummary title={e.title} company={employer(e)} city={e.city} pay={e.pay}
+        <JobSummary title={e.title} company={employer(e)} city={e.city} pay={e.pay} created={e.created}
           logo={e.individual?undefined:companies[e.owner]?.logo} tags={[e.schedule,e.category?categoryName(e.category):'',e.experience]}
           open={()=>open(e.id)} saved={!!e.saved} toggle={()=>void save(e.saved?'unsave':'save',e.saved?'Removed from saved jobs':'Job saved',e.id)}/>
-        <View style={s.row}>
-          <View style={{flex:1}}><Button primary label={e.owner===me?'View applications':e.applied?'Track application':'View job details'}
-            onPress={()=>e.owner===me?manage(e.id):e.applied?track(e.id):open(e.id)}/></View>
-          {e.owner!==me&&!!people.find(p=>p.id===e.owner)&&follow(people.find(p=>p.id===e.owner)!)}
-        </View>
+        {(e.owner===me||!!e.applied)&&<Button label={e.owner===me?'View applications':'Track application'} onPress={()=>e.owner===me?manage(e.id):track(e.id)}/>}
       </View>:<View key={e.id} style={[s.card,{gap:10,borderRadius:0}]}>
         {personal&&base!=='resume-manager'&&web&&!!e.photo&&<Photo id={e.id} version={version}/>}
         <View style={s.row}>
