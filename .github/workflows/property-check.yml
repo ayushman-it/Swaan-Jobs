@@ -1,0 +1,34 @@
+name: Property development checks
+on:
+  push:
+    branches: [feature/swaan-property]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, curl, openssl
+      - run: npm ci
+      - run: |
+          for file in hosting/api/*.php; do php -l "$file" || exit 1; done
+          php scripts/radar-test.php
+          php scripts/push-test.php
+      - run: node --test scripts/auth.test.cjs scripts/preview-api.test.cjs scripts/pwa.test.cjs scripts/swaan.test.cjs scripts/seo.test.cjs
+      - run: |
+          if [ ! -f expo-env.d.ts ]; then printf '/// <reference types="expo/types" />\n' > expo-env.d.ts; fi
+          npx tsc --noEmit
+      - run: npx expo export --platform web --max-workers 2 --output-dir dist/property-check
+        env:
+          EXPO_PUBLIC_SWAAN_PREVIEW: '1'
+          EXPO_OFFLINE: '1'
+          CI: '1'
