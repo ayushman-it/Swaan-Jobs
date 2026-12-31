@@ -1,0 +1,88 @@
+import {useEffect,useRef,useState} from 'react';
+import {View,Text,TextInput,Pressable,ScrollView,Platform,Linking} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {router} from 'expo-router';
+import {Image} from 'expo-image';
+import {api,useSession} from '@/swaan/session';
+import {StreetMap,centerOf,type Point} from '@/swaan/StreetMap';
+import {Button,Logo,s} from '@/swaan/ui';
+import {generateRectangularDraft,type PropertyKind,type PropertyListing} from '@/swaan/propertyTools';
+
+type Listing=PropertyListing & {title:string;locality:string;description:string;facilities:string;areaSqFt:number;seller:string;phone:string;mine:boolean};
+const kinds:PropertyKind[]=['office','home','flat','plot','commercial'];
+const money=(n:number)=>'₹'+n.toLocaleString('en-IN');
+const price=(p:Listing)=>money(p.price)+(p.offer==='rent'?'/mo':'');
+const field={borderWidth:1,borderColor:'#DCE0D6',paddingHorizontal:10,minHeight:44,fontSize:14,color:'#151515',backgroundColor:'white'} as const;
+function Chip({label,active,onPress}:{label:string;active?:boolean;onPress:()=>void}){return <Pressable accessibilityRole="button" accessibilityState={{selected:!!active}} onPress={onPress} style={{minHeight:44,justifyContent:'center',paddingHorizontal:10,borderWidth:1,borderColor:'#DCE0D6',backgroundColor:active?'#D5F542':'white'}}><Text style={{fontSize:12,fontWeight:'700'}}>{label}</Text></Pressable>}
+async function request(query:string,method='GET',data?:unknown){const response=await fetch(api+'?property=1&'+query,{method,credentials:'include',headers:{'X-Swaan-Preview':'1','Content-Type':'application/json'},...(data===undefined?{}:{body:JSON.stringify(data)})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Property service unavailable');return result;}
+function locate():Promise<Point>{return new Promise((resolve,reject)=>{if(Platform.OS!=='web'||!navigator.geolocation){reject(new Error('Location is available in the web app'));return;}navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),()=>reject(new Error('Allow location access and retry')),{timeout:15000,enableHighAccuracy:true});});}
+export default function Property(){
+ const {signedIn,loading,demo,accountId}=useSession();
+ return <SafeAreaView style={{flex:1,backgroundColor:'white'}}>{loading?<Text>Loading…</Text>:signedIn?<PropertyContent key={accountId} cityDefault={demo.city}/>:<Button label="Sign in" onPress={()=>router.replace('/')}/>}</SafeAreaView>;
+}
+function PropertyContent({cityDefault}:{cityDefault:string}){
+ const [page,setPage]=useState<'map'|'detail'|'mine'|'form'|'plots'>('map');
+ const [city,setCity]=useState(cityDefault||'Bilaspur'),[kind,setKind]=useState<PropertyKind|''>(''),[offer,setOffer]=useState<'rent'|'sale'>('rent'),[min,setMin]=useState(''),[max,setMax]=useState('');
+ const [list,setList]=useState<Listing[]>([]),[selected,select]=useState<Listing|null>(null),[user,setUser]=useState<Point>(),[center,setCenter]=useState<Point>(),[mapVersion,setMapVersion]=useState(0);
+ const [error,setError]=useState(''),[busy,setBusy]=useState(false),[searched,setSearched]=useState(false);
+ const seq=useRef(0);
+ const [photoIndex,setPhotoIndex]=useState(0);
+ const [draft,setDraft]=useState({id:'',title:'',city:cityDefault||'Bilaspur',locality:'',kind:'office' as PropertyKind,offer:'rent' as 'rent'|'sale',price:'',areaSqFt:'',description:'',facilities:'',seller:'',phone:'',photos:'',locationConsent:false,contactConsent:false,published:false});
+ const [pin,setPin]=useState<Point>();
+ const [dimensions,setDimensions]=useState(['','','','']);
+ const [plots,setPlots]=useState<ReturnType<typeof generateRectangularDraft>>([]);
+ const [route,setRoute]=useState<Point[]>([]),[routeText,setRouteText]=useState('');
+ const back=()=>{setError('');if(page==='map')router.back();else if(page==='form')setPage('mine');else setPage('map');};
+ async function search(mine=false){
+  const token=++seq.current;setBusy(true);setError('');
+  try{if(!mine&&(!city.trim()||(min!==''&&!/^\d+$/.test(min))||(max!==''&&!/^\d+$/.test(max))||(min!==''&&max!==''&&Number(min)>Number(max))))throw new Error('Check city and budget range');
+   const q=mine?'mine=1':'city='+encodeURIComponent(city.trim())+'&offer='+offer+(kind?'&kind='+kind:'')+(min?'&min='+min:'')+(max?'&max='+max:'');
+   const result=await request(q);if(token!==seq.current)return;const rows:Listing[]=result.listings||[];setList(rows);setSearched(true);if(!mine){setCenter(rows[0]?.location||centerOf(city.trim()));setMapVersion(v=>v+1);setRoute([]);setRouteText('');}
+  }catch(e){if(token===seq.current)setError(e instanceof Error?e.message:String(e));}finally{if(token===seq.current)setBusy(false);}
+ }
+ useEffect(()=>{void search();},[]);
+ function open(p:Listing){select(p);setPhotoIndex(0);setPage('detail');setError('');setRoute([]);setRouteText('');}
+ function edit(p?:Listing){setDraft(p?{id:p.id,title:p.title,city:p.city,locality:p.locality,kind:p.kind,offer:p.offer,price:String(p.price),areaSqFt:String(p.areaSqFt),description:p.description,facilities:p.facilities,seller:p.seller,phone:p.phone,photos:p.photos.join('\n'),locationConsent:p.published,contactConsent:!!p.phone,published:p.published}:{id:'',title:'',city,locality:'',kind:'office',offer:'rent',price:'',areaSqFt:'',description:'',facilities:'',seller:'',phone:'',photos:'',locationConsent:false,contactConsent:false,published:false});setPin(p?.location);setError('');setPage('form');}
+ async function save(published:boolean){if(busy)return;setBusy(true);setError('');try{if(!pin)throw new Error('Choose the property location');await request(draft.id?'id='+draft.id:'',draft.id?'PUT':'POST',{...draft,price:Number(draft.price),areaSqFt:Number(draft.areaSqFt),photos:draft.photos.split(/\n/).map(x=>x.trim()).filter(Boolean),location:pin,published});setPage('mine');await search(true);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
+ async function directions(p:Listing){setError('');setRoute([]);setRouteText('');try{const from=user||await locate();setUser(from);setRouteText('Road routing is not configured yet. Open external navigation for directions.');await Linking.openURL('https://www.google.com/maps/dir/?api=1&origin='+from.lat+','+from.lon+'&destination='+p.location.lat+','+p.location.lon);}catch(e){setError(e instanceof Error?e.message:String(e));}}
+ const input=(label:string,value:string,change:(v:string)=>void,numeric=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#666" style={field} value={value} onChangeText={change} keyboardType={numeric?'numeric':'default'}/>;
+ const cards=(rows:Listing[])=>rows.map(p=><Pressable key={p.id} accessibilityRole="button" onPress={()=>open(p)} style={[s.card,{flexDirection:'row',gap:10,padding:8}]}>{p.photos[0]?<Image source={{uri:p.photos[0]}} style={{width:80,height:76}} contentFit="cover"/>:<View style={{width:80,height:76,backgroundColor:'#EEF1E8',justifyContent:'center',alignItems:'center'}}><Text>No photo</Text></View>}<View style={{flex:1,gap:3}}><Text style={{fontSize:16,fontWeight:'700'}}>{price(p)}</Text><Text numberOfLines={1}>{p.title}</Text><Text style={s.muted}>{p.locality} · {p.city} · {p.areaSqFt} sq ft</Text>{p.mine&&<Text style={s.muted}>{p.published?'Published':'Draft'}</Text>}</View></Pressable>);
+ return <><View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,gap:10,borderBottomWidth:1,borderColor:'#E4E6DF'}}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{minHeight:44,justifyContent:'center',paddingHorizontal:8}}><Text style={{fontSize:24}}>‹</Text></Pressable><Text style={{flex:1,fontSize:18,fontWeight:'700'}}>Swaan Property</Text><Logo size={88}/></View>
+ <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:12,gap:8,paddingBottom:100,width:'100%',maxWidth:640,alignSelf:'center'}}>
+ {!!error&&<Text accessibilityRole="alert" style={{color:'#A12622'}}>{error}</Text>}
+ {page==='map'&&<>
+ <View style={{flexDirection:'row',gap:6}}><Chip label="Rent" active={offer==='rent'} onPress={()=>setOffer('rent')}/><Chip label="Buy" active={offer==='sale'} onPress={()=>setOffer('sale')}/><View style={{flex:1}}/><Chip label="My listings" onPress={()=>{setPage('mine');void search(true);}}/><Chip label="+ List" active onPress={()=>edit()}/></View>
+ {input('City',city,setCity)}
+ <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:5}}>{(['',...kinds] as const).map(k=><Chip key={k} label={k||'All types'} active={kind===k} onPress={()=>setKind(k)}/>)}</ScrollView>
+ <View style={{flexDirection:'row',gap:5}}><View style={{flex:1}}>{input('Min ₹',min,setMin,true)}</View><View style={{flex:1}}>{input('Max ₹',max,setMax,true)}</View><Chip label={busy?'Searching…':'Find'} active onPress={()=>{if(!busy)void search();}}/></View>
+ <View style={{height:340}}><StreetMap key={mapVersion} city={city} initial={center} professionalMode propertyMode userLocation={user} routePoints={route} jobs={list.map((p,i)=>({id:i+1,title:p.title,company:p.kind,pay:price(p),photo:p.photos[0],lat:p.location.lat,lon:p.location.lon}))} open={id=>{if(list[id-1])open(list[id-1]);}}/></View>
+ <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{flex:1,fontWeight:'700'}}>{searched?list.length+' matching properties':'Find properties'}</Text><Chip label="My location" onPress={()=>{void locate().then(p=>{setUser(p);setCenter(p);setMapVersion(v=>v+1);}).catch(e=>setError(String(e)));}}/></View>
+ {!busy&&searched&&!list.length&&<Text style={s.muted}>No matching properties. Try a different budget or city.</Text>}{cards(list)}
+ <Button label="Plotting builder" onPress={()=>setPage('plots')}/>
+ </>}
+ {page==='detail'&&selected&&<>
+ {selected.photos.length>0?<><ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e=>setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x/Math.max(1,e.nativeEvent.layoutMeasurement.width)))}>{selected.photos.map((url,i)=><View key={i} style={{width:Math.min(330,260),height:210,marginRight:4}}><Image source={{uri:url}} style={{width:'100%',height:'100%'}} contentFit="cover"/></View>)}</ScrollView><Text style={s.muted}>{Math.min(photoIndex+1,selected.photos.length)} / {selected.photos.length} photos · Swipe to browse</Text></>:<Text style={s.muted}>No photos provided</Text>}
+ <Text style={s.title}>{price(selected)}</Text><Text style={s.section}>{selected.title}</Text><Text style={s.muted}>{selected.locality} · {selected.city}</Text>
+ <View style={s.card}><Text style={s.section}>Property details</Text><Text>{selected.kind} · {selected.areaSqFt} sq ft · {selected.offer==='rent'?'For rent':'For sale'}</Text><Text>{selected.facilities||'Facilities not specified'}</Text><Text style={s.section}>Description</Text><Text>{selected.description||'No description provided'}</Text></View>
+ <View style={{height:240}}><StreetMap city={selected.city} initial={selected.location} professionalMode propertyMode userLocation={user} jobs={[{id:1,title:selected.title,company:selected.kind,pay:price(selected),photo:selected.photos[0],...selected.location}]}/></View>
+ <Button label="Get directions" onPress={()=>void directions(selected)}/>{!!routeText&&<Text style={s.muted}>{routeText}</Text>}
+ <View style={s.card}><Text style={s.section}>Listed by {selected.seller||'Property owner'}</Text><Text selectable>{selected.id}</Text>{!!selected.phone&&<Button primary label="Call seller" onPress={()=>void Linking.openURL('tel:+91'+selected.phone).catch(()=>setError('Calling unavailable'))}/>}</View>
+ {selected.mine&&<Button label="Edit listing" onPress={()=>edit(selected)}/>}
+ </>}
+ {page==='mine'&&<><Button primary label="+ New property" onPress={()=>edit()}/>{cards(list)}{!busy&&!list.length&&<Text style={s.muted}>No listings yet.</Text>}</>}
+ {page==='form'&&<>
+ <Text style={s.section}>List your property</Text>
+ {(['title','city','locality','price','areaSqFt','description','facilities','seller','phone','photos'] as const).map(k=><View key={k}>{input(k==='photos'?'HTTPS photo URLs (one per line)':k,draft[k],v=>setDraft(d=>({...d,[k]:v})),k==='price'||k==='areaSqFt')}</View>)}
+ <ScrollView horizontal contentContainerStyle={{gap:5}}>{kinds.map(k=><Chip key={k} label={k} active={draft.kind===k} onPress={()=>setDraft(d=>({...d,kind:k}))}/>)}</ScrollView>
+ <View style={{flexDirection:'row',gap:5}}><Chip label="Rent" active={draft.offer==='rent'} onPress={()=>setDraft(d=>({...d,offer:'rent'}))}/><Chip label="Sale" active={draft.offer==='sale'} onPress={()=>setDraft(d=>({...d,offer:'sale'}))}/></View>
+ <Text style={s.muted}>Move map to property location, or use your current location only if you are at the property.</Text>
+ <StreetMap key={pin?'set':'unset'} city={draft.city} initial={pin||centerOf(draft.city)} onMove={setPin}/>
+ <Button label="Use current location" onPress={()=>void locate().then(setPin).catch(e=>setError(String(e)))}/>
+ <Text style={s.muted}>{pin?'Location selected':'Drag map to select location'}</Text>
+ <Chip label="I consent to publish this property location" active={draft.locationConsent} onPress={()=>setDraft(d=>({...d,locationConsent:!d.locationConsent}))}/>
+ <Chip label="I consent to display my contact number" active={draft.contactConsent} onPress={()=>setDraft(d=>({...d,contactConsent:!d.contactConsent}))}/>
+ <Button label={busy?'Saving…':'Save draft'} onPress={()=>void save(false)}/><Button primary label="Publish property" onPress={()=>void save(true)}/>
+ </>}
+ {page==='plots'&&<><Text style={s.section}>Automatic plotting draft</Text><Text style={s.muted}>Use surveyed rectangular usable dimensions in metres, excluding roads and setbacks. Indicative only, not a legal survey.</Text>{dimensions.map((v,i)=><View key={i}>{input(['Land width (m)','Land depth (m)','Plot width (m)','Plot depth (m)'][i],v,x=>setDimensions(old=>old.map((n,j)=>i===j?x:n)),true)}</View>)}<Button primary label="Generate draft" onPress={()=>{try{setPlots(generateRectangularDraft(Number(dimensions[0]),Number(dimensions[1]),Number(dimensions[2]),Number(dimensions[3])));setError('');}catch(e){setError(String(e));}}}/><Text>{plots.length} plots</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{plots.map(p=><View key={p.number} style={{width:90,padding:8,backgroundColor:'#D5F542',borderWidth:1,borderColor:'#A7C21D'}}><Text style={{fontWeight:'700'}}>Plot {p.number}</Text><Text>{Math.round(p.areaSqFt)} sq ft</Text></View>)}</View><Text style={s.muted}>Draft preview only. Plot publication and inventory editing are not enabled yet.</Text></>}
+ </ScrollView></>;
+}
