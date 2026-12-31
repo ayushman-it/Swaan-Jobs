@@ -9,6 +9,10 @@ function timesSchema(PDO $db):void {
  CREATE TABLE IF NOT EXISTS times_comments(id INTEGER PRIMARY KEY AUTOINCREMENT,post INTEGER NOT NULL,owner TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,hidden INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS times_reports(post INTEGER NOT NULL,owner TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(post,owner));
  CREATE TABLE IF NOT EXISTS times_comment_reports(comment INTEGER NOT NULL,owner TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(comment,owner));
+ CREATE TABLE IF NOT EXISTS times_subscriptions(owner TEXT NOT NULL,peer TEXT NOT NULL,PRIMARY KEY(owner,peer));
+ CREATE TABLE IF NOT EXISTS times_shares(post INTEGER NOT NULL,owner TEXT NOT NULL,PRIMARY KEY(post,owner));
+ CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,recipient TEXT,actor TEXT,action TEXT,job INTEGER,seen INTEGER DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE IF NOT EXISTS chat_state(owner TEXT,peer TEXT,folder TEXT DEFAULT 'Inbox',cleared INTEGER DEFAULT 0,PRIMARY KEY(owner,peer));
  CREATE TABLE IF NOT EXISTS times_quota(owner TEXT PRIMARY KEY,bucket INTEGER NOT NULL,used INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS follows(owner TEXT,peer TEXT,PRIMARY KEY(owner,peer));
  CREATE TABLE IF NOT EXISTS user_blocks(owner TEXT,peer TEXT,PRIMARY KEY(owner,peer));
@@ -42,8 +46,13 @@ function timesVideo(mixed $v):string{
  if(!$p||($p['scheme']??'')!=='https'||isset($p['user'])||isset($p['pass'])||isset($p['port'])||!in_array(strtolower($p['host']??''),['youtube.com','www.youtube.com','youtu.be','vimeo.com','www.vimeo.com'],true))respond(422,['error'=>'Use a YouTube or Vimeo HTTPS video link']);
  return $url;
 }
+function timesNotice(PDO $db,string $recipient,string $actor,string $action,int $post=0):void{
+ if($recipient===$actor||timesBlocked($db,$recipient,$actor))return;
+ $q=timesQuery($db,"INSERT INTO events(recipient,actor,action,job) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM events WHERE recipient=? AND actor=? AND action=? AND job=? AND created>=datetime('now','-1 day'))",[$recipient,$actor,$action,$post,$recipient,$actor,$action,$post]);
+ if($q->rowCount())timesQuery($db,'INSERT INTO radar_event_meta(event,route) VALUES(?,?)',[(int)$db->lastInsertId(),$post?'/times?post='.$post:'/times']);
+}
 function timesHandle(string $uid,string $method):never{
- $db=db();timesSchema($db);
+ $db=db();timesSchema($db);require_once __DIR__.'/push.php';pushSchema($db);pushFlushIfDue($db);
  if(!timesQuery($db,'SELECT 1 FROM accounts WHERE id=?',[$uid])->fetchColumn())respond(401,['error'=>'Sign in again']);
  $reviewers=array_filter(array_map('trim',explode(',',(string)getenv('SWAAN_TIMES_REVIEWERS'))));$reviewer=in_array($uid,$reviewers,true);
  $id=(int)($_GET['id']??0);$mode=$_GET['view']??'feed';
@@ -62,6 +71,8 @@ function timesHandle(string $uid,string $method):never{
   $search=timesText($_GET['q']??'',160);$before=max(0,(int)($_GET['before']??0));$author=timesText($_GET['author']??'',64);
   if(!in_array($mode,['feed','saved','following','mine'],true))respond(422,['error'=>'Unknown feed']);
   $sql="SELECT p.id,p.owner,p.title,p.body,p.topics,p.image,p.video,p.created,m.name,
+   (SELECT COUNT(*) FROM times_shares s WHERE s.post=p.id) shares,
+   EXISTS(SELECT 1 FROM times_subscriptions s WHERE s.owner=? AND s.peer=p.owner) subscribed,
    (SELECT COUNT(*) FROM times_reactions r WHERE r.post=p.id AND r.value=1) likes,
    (SELECT COUNT(*) FROM times_reactions r WHERE r.post=p.id AND r.value=-1) dislikes,
    (SELECT COUNT(*) FROM times_comments c WHERE c.post=p.id AND c.hidden=0) comments,
@@ -70,7 +81,7 @@ function timesHandle(string $uid,string $method):never{
    EXISTS(SELECT 1 FROM follows f WHERE f.owner=? AND f.peer=p.owner) following
    FROM times_posts p JOIN members m ON m.id=p.owner JOIN accounts a ON a.id=p.owner
    WHERE p.hidden=0 AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.owner=? AND b.peer=p.owner) OR (b.peer=? AND b.owner=p.owner)) AND NOT EXISTS(SELECT 1 FROM times_reports r WHERE r.post=p.id AND r.owner=?)";
-  $args=[$uid,$uid,$uid,$uid,$uid,$uid];
+  $args=[$uid,$uid,$uid,$uid,$uid,$uid,$uid];
   if($mode==='mine'){$sql.=' AND p.owner=?';$args[]=$uid;}
   if($mode==='saved'){$sql.=' AND EXISTS(SELECT 1 FROM times_saved s WHERE s.post=p.id AND s.owner=?)';$args[]=$uid;}
   if($mode==='following'){$sql.=' AND EXISTS(SELECT 1 FROM follows f WHERE f.owner=? AND f.peer=p.owner)';$args[]=$uid;}
@@ -101,16 +112,26 @@ function timesHandle(string $uid,string $method):never{
   if($n>=10){$db->exec('ROLLBACK');respond(429,['error'=>'Daily post limit reached']);}
   $total=(int)timesQuery($db,'SELECT COUNT(*) FROM times_posts WHERE owner=?',[$uid])->fetchColumn();
   if($total>=250){$db->exec('ROLLBACK');respond(429,['error'=>'Post storage limit reached']);}
-  timesQuery($db,'INSERT INTO times_posts(owner,title,body,topics,image,video) VALUES(?,?,?,?,?,?)',[$uid,$title,$body,json_encode(array_values(array_unique($topics)),JSON_THROW_ON_ERROR),$image,$video]);$new=(int)$db->lastInsertId();$db->exec('COMMIT');respond(201,['id'=>$new]);
+  timesQuery($db,'INSERT INTO times_posts(owner,title,body,topics,image,video) VALUES(?,?,?,?,?,?)',[$uid,$title,$body,json_encode(array_values(array_unique($topics)),JSON_THROW_ON_ERROR),$image,$video]);$new=(int)$db->lastInsertId();
+  $followers=timesQuery($db,'SELECT s.owner FROM times_subscriptions s JOIN accounts a ON a.id=s.owner WHERE s.peer=? LIMIT 1000',[$uid])->fetchAll(PDO::FETCH_COLUMN);
+  foreach($followers as $recipient)timesNotice($db,$recipient,$uid,'times-post',$new);
+  $db->exec('COMMIT');pushFlushIfDue($db);respond(201,['id'=>$new]);
  }
- if($op==='follow'||$op==='unfollow'){
+ if(in_array($op,['follow','unfollow','subscribe','unsubscribe'],true)){
   $peer=timesText($p['peer']??'',64,true);
   if($peer===$uid||timesBlocked($db,$uid,$peer)||!timesQuery($db,'SELECT 1 FROM accounts WHERE id=? AND id<>?',[$peer,'demo'])->fetchColumn())respond(404,['error'=>'Member unavailable']);
-  timesQuery($db,$op==='follow'?'INSERT OR IGNORE INTO follows(owner,peer) VALUES(?,?)':'DELETE FROM follows WHERE owner=? AND peer=?',[$uid,$peer]);respond(200,['ok'=>true]);
+  if($op==='subscribe'||$op==='unsubscribe'){
+   $q=timesQuery($db,$op==='subscribe'?'INSERT OR IGNORE INTO times_subscriptions VALUES(?,?)':'DELETE FROM times_subscriptions WHERE owner=? AND peer=?',[$uid,$peer]);
+   if($op==='subscribe'&&$q->rowCount())timesNotice($db,$peer,$uid,'times-subscribe');
+  }else{
+   $q=timesQuery($db,$op==='follow'?'INSERT OR IGNORE INTO follows(owner,peer) VALUES(?,?)':'DELETE FROM follows WHERE owner=? AND peer=?',[$uid,$peer]);
+   if($op==='follow'&&$q->rowCount())timesNotice($db,$peer,$uid,'times-follow');
+  }
+  pushFlushIfDue($db);respond(200,['ok'=>true]);
  }
  if($op==='delete'){
   if(!timesQuery($db,"UPDATE times_posts SET hidden=1,title='',body='',image='',video='' WHERE id=? AND owner=?",[$post,$uid])->rowCount())respond(404,['error'=>'Post unavailable']);
-  foreach(['times_reactions','times_saved','times_comments','times_reports'] as $table)timesQuery($db,"DELETE FROM $table WHERE post=?",[$post]);
+  foreach(['times_shares','times_reactions','times_saved','times_comments','times_reports'] as $table)timesQuery($db,"DELETE FROM $table WHERE post=?",[$post]);
   respond(200,['ok'=>true]);
  }
  if($op==='moderate-post'||$op==='moderate-comment'){
@@ -118,13 +139,14 @@ function timesHandle(string $uid,string $method):never{
   $table=$op==='moderate-post'?'times_posts':'times_comments';
   timesQuery($db,"UPDATE $table SET hidden=1 WHERE id=?",[$post]);respond(200,['ok'=>true]);
  }
- timesPost($db,$uid,$post);
+ $target=timesPost($db,$uid,$post);$recipient=$target['owner'];
  switch($op){
   case 'react':$value=$p['value']??null;if(!in_array($value,[-1,0,1],true))respond(422,['error'=>'Invalid reaction']);
-   if($value===0)timesQuery($db,'DELETE FROM times_reactions WHERE post=? AND owner=?',[$post,$uid]);else timesQuery($db,'INSERT INTO times_reactions VALUES(?,?,?) ON CONFLICT(post,owner) DO UPDATE SET value=excluded.value',[$post,$uid,$value]);break;
+   if($value===0)timesQuery($db,'DELETE FROM times_reactions WHERE post=? AND owner=?',[$post,$uid]);else timesQuery($db,'INSERT INTO times_reactions VALUES(?,?,?) ON CONFLICT(post,owner) DO UPDATE SET value=excluded.value',[$post,$uid,$value]);if($value===1)timesNotice($db,$recipient,$uid,'times-like',$post);break;
+  case 'share':if(timesQuery($db,'INSERT OR IGNORE INTO times_shares VALUES(?,?)',[$post,$uid])->rowCount())timesNotice($db,$recipient,$uid,'times-share',$post);break;
   case 'save':case 'unsave':timesQuery($db,$op==='save'?'INSERT OR IGNORE INTO times_saved VALUES(?,?)':'DELETE FROM times_saved WHERE post=? AND owner=?',[$post,$uid]);break;
   case 'comment':
-   $body=timesText($p['body']??'',2000,true);timesQuery($db,'INSERT INTO times_comments(post,owner,body) VALUES(?,?,?)',[$post,$uid,$body]);break;
+   $body=timesText($p['body']??'',2000,true);timesQuery($db,'INSERT INTO times_comments(post,owner,body) VALUES(?,?,?)',[$post,$uid,$body]);timesNotice($db,$recipient,$uid,'times-comment',$post);break;
   case 'delete-comment':
    timesQuery($db,"UPDATE times_comments SET hidden=1,body='' WHERE id=? AND post=? AND owner=?",[(int)($p['comment']??0),$post,$uid]);break;
   case 'report':
@@ -134,5 +156,5 @@ function timesHandle(string $uid,string $method):never{
    timesQuery($db,'INSERT OR IGNORE INTO times_comment_reports(comment,owner,reason) VALUES(?,?,?)',[$comment,$uid,timesText($p['reason']??'Inappropriate content',400,true)]);break;
   default:respond(422,['error'=>'Unknown action']);
  }
- respond(200,['ok'=>true]);
+ pushFlushIfDue($db);respond(200,['ok'=>true]);
 }

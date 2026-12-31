@@ -369,7 +369,8 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     name={id=>companies[id]?.name||name(id)} jobTitle={id=>entries.find(j=>j.id===id)?.title}
     read={()=>save('read','Notifications read')} open={e=>{
       if(!e.seen)void request('read',e.id,{}).catch(()=>notify({message:'Could not mark as read'}));
-      if(e.action.startsWith('local-'))router.push({pathname:'/local-gigs',params:{page:e.action.startsWith('local-booking-')?'bookings':'dashboard'}});
+      if(e.action.startsWith('times-'))router.push({pathname:'/times',params:e.job?{post:String(e.job)}:{}});
+      else if(e.action.startsWith('local-'))router.push({pathname:'/local-gigs',params:{page:e.action.startsWith('local-booking-')?'bookings':'dashboard'}});
       else if(e.action==='job-match')open(e.job);
       else if(e.action==='candidate-match')visit(e.actor+(e.profileId?':'+e.profileId:''));
       else if(e.action==='message')select(e.actor);

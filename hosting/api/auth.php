@@ -224,9 +224,10 @@ function deleteAccountData(string $uid,string $password,string $confirm):never {
     }
     if(tableExists($db,'times_posts')){
         if(tableExists($db,'times_comment_reports'))$db->prepare('DELETE FROM times_comment_reports WHERE owner=? OR comment IN (SELECT id FROM times_comments WHERE owner=? OR post IN (SELECT id FROM times_posts WHERE owner=?))')->execute([$uid,$uid,$uid]);
-        foreach(['times_reactions','times_saved','times_comments','times_reports'] as $table)if(tableExists($db,$table))$db->prepare("DELETE FROM $table WHERE owner=? OR post IN (SELECT id FROM times_posts WHERE owner=?)")->execute([$uid,$uid]);
+        foreach(['times_shares','times_reactions','times_saved','times_comments','times_reports'] as $table)if(tableExists($db,$table))$db->prepare("DELETE FROM $table WHERE owner=? OR post IN (SELECT id FROM times_posts WHERE owner=?)")->execute([$uid,$uid]);
         $db->prepare('DELETE FROM times_posts WHERE owner=?')->execute([$uid]);
     }
+    if(tableExists($db,'times_subscriptions'))$db->prepare('DELETE FROM times_subscriptions WHERE owner=? OR peer=?')->execute([$uid,$uid]);
     $byOwner=[
         'google_photos'=>'owner','times_quota'=>'owner','property_listings'=>'owner','local_gig_profiles'=>'owner','local_gig_setup'=>'owner','local_gig_proofs'=>'owner','local_public_ids'=>'owner','assistant_quota'=>'owner',
         'companies'=>'owner','availability'=>'owner','avatars'=>'owner','showcase'=>'owner','career_account'=>'owner',

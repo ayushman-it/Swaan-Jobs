@@ -45,11 +45,11 @@ const localNotices:Record<string,string>={"local-booking-requested":"New service
 type Notice={id:number;actor:string;action:string;job:number;seen:number;created:string;profileId?:number;route?:string};
 export function Notifications({events,name,jobTitle,open,read,go,status}:{events:Notice[];name:(id:string)=>string;jobTitle:(id:number)=>string|undefined;open:(e:Notice)=>void;read:()=>void;go:Go;status?:ReactNode}){
   const [filter,set]=useState('All');
-  const category=(e:Notice)=>e.action.startsWith('local-booking-')?'Bookings':e.action==='local-review'?'Reviews':e.action.startsWith('local-id-')?'Verification':(e.action==='job-match'||e.action==='candidate-match')?'Job matches':e.action==='message'?'Messages':e.action==='follow'?'Followers':'Applications';
+  const category=(e:Notice)=>e.action.startsWith('times-')?'Swaan Times':e.action.startsWith('local-booking-')?'Bookings':e.action==='local-review'?'Reviews':e.action.startsWith('local-id-')?'Verification':(e.action==='job-match'||e.action==='candidate-match')?'Job matches':e.action==='message'?'Messages':e.action==='follow'?'Followers':'Applications';
   const visible=events.filter(e=>filter==='All'||(filter==='Unread'?!e.seen:category(e)===filter));
   const count=events.filter(e=>!e.seen).length;
   return <View style={s.fill}>
-    <Heading title="Notifications" value={filter} change={set} options={['All','Unread','Job matches','Applications','Messages','Followers','Bookings','Reviews','Verification']}>
+    <Heading title="Notifications" value={filter} change={set} options={['All','Unread','Job matches','Applications','Messages','Followers','Swaan Times','Bookings','Reviews','Verification']}>
       {!!events.length&&<View style={[s.row,{paddingTop:4}]}>
         <Text style={[s.muted,{flex:1,fontSize:12}]}>{count?count+' unread':'All caught up'}</Text>
         {!!count&&<Pressable accessibilityRole="button" onPress={read} style={{paddingVertical:4}}><Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>Mark all as read</Text></Pressable>}
@@ -62,7 +62,8 @@ export function Notifications({events,name,jobTitle,open,read,go,status}:{events
         detail={filter==='All'?'New followers, messages and application updates will appear here.':'Try another filter to see more updates.'}
         label={filter==='All'?'Explore jobs':'Show all'} action={()=>filter==='All'?go('search'):set('All')}/></View>}
       {visible.map(e=>{
-        const text=localNotices[e.action]|| (e.action==='candidate-match'
+        const timesMessages:Record<string,string>={'times-post':'published a new post','times-like':'liked your post','times-comment':'commented on your post','times-share':'shared your post','times-subscribe':'subscribed to your posts','times-follow':'followed you on Swaan Times'};
+        const text=timesMessages[e.action]||localNotices[e.action]|| (e.action==='candidate-match'
           ?'— Matching candidate nearby! An available candidate matches your job requirements.'
           :e.action==='job-match'
             ?(e.route?'— New opportunity near you! A nearby recruiter is looking for someone with your skills.':'has a job matching your skills · '+(jobTitle(e.job)||'Job no longer available'))
