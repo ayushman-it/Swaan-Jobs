@@ -106,7 +106,13 @@ function propertyHandle(string $uid,string $method): never {
   }
   $layout=['width'=>$w,'depth'=>$h,'plotWidth'=>$pw,'plotDepth'=>$ph,'statuses'=>array_values($statuses),'geo'=>$geo];
  }
- $d=['layout'=>$layout,'title'=>$title,'areaSqFt'=>$area,'location'=>['lat'=>$lat,'lon'=>$lon],'photos'=>array_values($photos),'description'=>propertyText($p['description']??'',5000),'locality'=>propertyText($p['locality']??'',150),'facilities'=>propertyText($p['facilities']??'',500),'seller'=>propertyText($p['seller']??'',100),'phone'=>$phone];
+ $boundary=$p['surveyBoundary']??[];
+ if(!is_array($boundary)||count($boundary)>40||(count($boundary)>0&&count($boundary)<3))respond(422,['error'=>'Invalid surveyed boundary']);
+ if($boundary&&($kind!=='plot'||$layout!==null))respond(422,['error'=>'Irregular boundary is separate from rectangular inventory']);
+ $cleanBoundary=[];foreach($boundary as $point){if(!is_array($point))respond(422,['error'=>'Invalid vertex']);$cleanBoundary[]=['lat'=>propertyNumber($point['lat']??null,-80,80),'lon'=>propertyNumber($point['lon']??null,-179,179)];}
+ if($cleanBoundary){$a=$cleanBoundary[0];foreach($cleanBoundary as $b){if(hypot(($b['lat']-$a['lat'])*111320,($b['lon']-$a['lon'])*111320*cos(deg2rad($a['lat'])))>2000)respond(422,['error'=>'Boundary exceeds site limit']);}
+ $n=count($cleanBoundary);$area=0;for($i=0;$i<$n;$i++){$a=$cleanBoundary[$i];$b=$cleanBoundary[($i+1)%$n];if($a===$b)respond(422,['error'=>'Duplicate boundary vertex']);$area+=$a['lon']*$b['lat']-$b['lon']*$a['lat'];}if(abs($area)<1e-12)respond(422,['error'=>'Boundary area too small']);}
+ $d=['surveyBoundary'=>$cleanBoundary,'layout'=>$layout,'title'=>$title,'areaSqFt'=>$area,'location'=>['lat'=>$lat,'lon'=>$lon],'photos'=>array_values($photos),'description'=>propertyText($p['description']??'',5000),'locality'=>propertyText($p['locality']??'',150),'facilities'=>propertyText($p['facilities']??'',500),'seller'=>propertyText($p['seller']??'',100),'phone'=>$phone];
  if($method==='POST'){
   if($id!=='')respond(422,['error'=>'Unexpected ID']);
   $id='SWP-'.strtoupper(bin2hex(random_bytes(12)));

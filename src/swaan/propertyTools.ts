@@ -26,3 +26,16 @@ export function geographicPlots(origin:GeoPoint,bearing:number,plots:DraftPlot[]
  const point=(x:number,y:number)=>({lat:origin.lat+(y*Math.cos(a)-x*Math.sin(a))/111320,lon:origin.lon+(x*Math.cos(a)+y*Math.sin(a))/(111320*cos)});
  return plots.map(p=>({...p,corners:[point(p.x,p.y),point(p.x+p.width,p.y),point(p.x+p.width,p.y+p.depth),point(p.x,p.y+p.depth)]}));
 }
+
+export function validBoundary(points:GeoPoint[]):boolean{
+ if(points.length<3||points.length>40||points.some(p=>!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>80||Math.abs(p.lon)>179))return false;
+ const a=points[0];if(points.some(p=>Math.hypot((p.lat-a.lat)*111320,(p.lon-a.lon)*111320*Math.cos(a.lat*Math.PI/180))>2000))return false;
+ const cross=(a:GeoPoint,b:GeoPoint,c:GeoPoint)=>(b.lon-a.lon)*(c.lat-a.lat)-(b.lat-a.lat)*(c.lon-a.lon);
+ let area=0;
+ for(let i=0;i<points.length;i++){const b=points[(i+1)%points.length],a=points[i];if(a.lat===b.lat&&a.lon===b.lon)return false;area+=a.lon*b.lat-b.lon*a.lat;
+ for(let j=i+2;j<points.length;j++){if(i===0&&j===points.length-1)continue;const c=points[j],d=points[(j+1)%points.length];if(cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0&&Math.max(Math.min(a.lon,b.lon),Math.min(c.lon,d.lon))<=Math.min(Math.max(a.lon,b.lon),Math.max(c.lon,d.lon))&&Math.max(Math.min(a.lat,b.lat),Math.min(c.lat,d.lat))<=Math.min(Math.max(a.lat,b.lat),Math.max(c.lat,d.lat)))return false;}}
+ return Math.abs(area)>1e-12;
+}
+export function insideBoundary(p:GeoPoint,points:GeoPoint[]):boolean{
+ let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a.lat>p.lat)!==(b.lat>p.lat)&&p.lon<(b.lon-a.lon)*(p.lat-a.lat)/(b.lat-a.lat)+a.lon)inside=!inside;}return inside;
+}
