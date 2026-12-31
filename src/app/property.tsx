@@ -6,9 +6,10 @@ import {Image} from 'expo-image';
 import {api,useSession} from '@/swaan/session';
 import {StreetMap,centerOf,type Point} from '@/swaan/StreetMap';
 import {Button,Logo,s} from '@/swaan/ui';
-import {generateRectangularDraft,type PropertyKind,type PropertyListing} from '@/swaan/propertyTools';
+import {matchingProperties,generateRectangularDraft,type PropertyKind,type PropertyListing} from '@/swaan/propertyTools';
 
-type Listing=PropertyListing & {title:string;locality:string;description:string;facilities:string;areaSqFt:number;seller:string;phone:string;mine:boolean};
+type Listing=PropertyListing & {title:string;locality:string;description:string;facilities:string;areaSqFt:number;seller:string;phone:string;mine:boolean;sample?:boolean};
+const samples:Listing[]=[{id:'DEMO-OFFICE',city:'Bilaspur',kind:'office',offer:'rent',price:15000,photos:['https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=640'],location:{lat:22.0797,lon:82.14},published:true,title:'Demo office space',locality:'Illustrative map location',description:'Sample listing for UI testing only. Not available for rent.',facilities:'Illustrative workspace',areaSqFt:650,seller:'Demo only',phone:'',mine:false,sample:true},{id:'DEMO-PLOT',city:'Bilaspur',kind:'plot',offer:'sale',price:1200000,photos:[],location:{lat:22.085,lon:82.145},published:true,title:'Demo residential plot',locality:'Illustrative map location',description:'Sample listing for UI testing only. Not available for sale.',facilities:'Illustrative plot',areaSqFt:1200,seller:'Demo only',phone:'',mine:false,sample:true}];
 const kinds:PropertyKind[]=['office','home','flat','plot','commercial'];
 const money=(n:number)=>'₹'+n.toLocaleString('en-IN');
 const price=(p:Listing)=>money(p.price)+(p.offer==='rent'?'/mo':'');
@@ -27,12 +28,15 @@ function PropertyContent({cityDefault}:{cityDefault:string}){
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[searched,setSearched]=useState(false);
  const seq=useRef(0);
  const [photoIndex,setPhotoIndex]=useState(0);
+ const [showDemo,setShowDemo]=useState(false);
+ const demoRows=showDemo?matchingProperties(samples,{city,kind:kind||undefined,offer,minPrice:min?Number(min):0,maxPrice:max?Number(max):Number.MAX_SAFE_INTEGER}) as Listing[]:[];
+ const visible=[...list,...demoRows];
  const [draft,setDraft]=useState({id:'',title:'',city:cityDefault||'Bilaspur',locality:'',kind:'office' as PropertyKind,offer:'rent' as 'rent'|'sale',price:'',areaSqFt:'',description:'',facilities:'',seller:'',phone:'',photos:'',locationConsent:false,contactConsent:false,published:false});
  const [pin,setPin]=useState<Point>();
  const [dimensions,setDimensions]=useState(['','','','']);
  const [plots,setPlots]=useState<ReturnType<typeof generateRectangularDraft>>([]);
  const [route,setRoute]=useState<Point[]>([]),[routeText,setRouteText]=useState('');
- const back=()=>{setError('');if(page==='map')router.back();else if(page==='form')setPage('mine');else setPage('map');};
+ const back=()=>{setError('');if(page==='map')router.back();else if(page==='form'){setPage('mine');void search(true);}else{setPage('map');void search();}};
  async function search(mine=false){
   const token=++seq.current;setBusy(true);setError('');
   try{if(!mine&&(!city.trim()||(min!==''&&!/^\d+$/.test(min))||(max!==''&&!/^\d+$/.test(max))||(min!==''&&max!==''&&Number(min)>Number(max))))throw new Error('Check city and budget range');
@@ -44,9 +48,9 @@ function PropertyContent({cityDefault}:{cityDefault:string}){
  function open(p:Listing){select(p);setPhotoIndex(0);setPage('detail');setError('');setRoute([]);setRouteText('');}
  function edit(p?:Listing){setDraft(p?{id:p.id,title:p.title,city:p.city,locality:p.locality,kind:p.kind,offer:p.offer,price:String(p.price),areaSqFt:String(p.areaSqFt),description:p.description,facilities:p.facilities,seller:p.seller,phone:p.phone,photos:p.photos.join('\n'),locationConsent:p.published,contactConsent:!!p.phone,published:p.published}:{id:'',title:'',city,locality:'',kind:'office',offer:'rent',price:'',areaSqFt:'',description:'',facilities:'',seller:'',phone:'',photos:'',locationConsent:false,contactConsent:false,published:false});setPin(p?.location);setError('');setPage('form');}
  async function save(published:boolean){if(busy)return;setBusy(true);setError('');try{if(!pin)throw new Error('Choose the property location');await request(draft.id?'id='+draft.id:'',draft.id?'PUT':'POST',{...draft,price:Number(draft.price),areaSqFt:Number(draft.areaSqFt),photos:draft.photos.split(/\n/).map(x=>x.trim()).filter(Boolean),location:pin,published});setPage('mine');await search(true);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
- async function directions(p:Listing){setError('');setRoute([]);setRouteText('');try{const from=user||await locate();setUser(from);setRouteText('Road routing is not configured yet. Open external navigation for directions.');await Linking.openURL('https://www.google.com/maps/dir/?api=1&origin='+from.lat+','+from.lon+'&destination='+p.location.lat+','+p.location.lon);}catch(e){setError(e instanceof Error?e.message:String(e));}}
+ async function directions(p:Listing){if(p.sample)return;setError('');setRoute([]);setRouteText('');try{const from=user||await locate();setUser(from);setRouteText('Road routing is not configured yet. Open external navigation for directions.');await Linking.openURL('https://www.google.com/maps/dir/?api=1&origin='+from.lat+','+from.lon+'&destination='+p.location.lat+','+p.location.lon);}catch(e){setError(e instanceof Error?e.message:String(e));}}
  const input=(label:string,value:string,change:(v:string)=>void,numeric=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#666" style={field} value={value} onChangeText={change} keyboardType={numeric?'numeric':'default'}/>;
- const cards=(rows:Listing[])=>rows.map(p=><Pressable key={p.id} accessibilityRole="button" onPress={()=>open(p)} style={[s.card,{flexDirection:'row',gap:10,padding:8}]}>{p.photos[0]?<Image source={{uri:p.photos[0]}} style={{width:80,height:76}} contentFit="cover"/>:<View style={{width:80,height:76,backgroundColor:'#EEF1E8',justifyContent:'center',alignItems:'center'}}><Text>No photo</Text></View>}<View style={{flex:1,gap:3}}><Text style={{fontSize:16,fontWeight:'700'}}>{price(p)}</Text><Text numberOfLines={1}>{p.title}</Text><Text style={s.muted}>{p.locality} · {p.city} · {p.areaSqFt} sq ft</Text>{p.mine&&<Text style={s.muted}>{p.published?'Published':'Draft'}</Text>}</View></Pressable>);
+ const cards=(rows:Listing[])=>rows.map(p=><Pressable key={p.id} accessibilityRole="button" onPress={()=>open(p)} style={[s.card,{flexDirection:'row',gap:10,padding:8}]}>{p.photos[0]?<Image source={{uri:p.photos[0]}} style={{width:80,height:76}} contentFit="cover"/>:<View style={{width:80,height:76,backgroundColor:'#EEF1E8',justifyContent:'center',alignItems:'center'}}><Text>No photo</Text></View>}<View style={{flex:1,gap:3}}><Text style={{fontSize:16,fontWeight:'700'}}>{price(p)}</Text><Text numberOfLines={1}>{p.sample?'DEMO · ':''}{p.title}</Text><Text style={s.muted}>{p.locality} · {p.city} · {p.areaSqFt} sq ft</Text>{p.mine&&<Text style={s.muted}>{p.published?'Published':'Draft'}</Text>}</View></Pressable>);
  return <><View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:12,gap:10,borderBottomWidth:1,borderColor:'#E4E6DF'}}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{minHeight:44,justifyContent:'center',paddingHorizontal:8}}><Text style={{fontSize:24}}>‹</Text></Pressable><Text style={{flex:1,fontSize:18,fontWeight:'700'}}>Swaan Property</Text><Logo size={88}/></View>
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:12,gap:8,paddingBottom:100,width:'100%',maxWidth:640,alignSelf:'center'}}>
  {!!error&&<Text accessibilityRole="alert" style={{color:'#A12622'}}>{error}</Text>}
@@ -55,9 +59,11 @@ function PropertyContent({cityDefault}:{cityDefault:string}){
  {input('City',city,setCity)}
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:5}}>{(['',...kinds] as const).map(k=><Chip key={k} label={k||'All types'} active={kind===k} onPress={()=>setKind(k)}/>)}</ScrollView>
  <View style={{flexDirection:'row',gap:5}}><View style={{flex:1}}>{input('Min ₹',min,setMin,true)}</View><View style={{flex:1}}>{input('Max ₹',max,setMax,true)}</View><Chip label={busy?'Searching…':'Find'} active onPress={()=>{if(!busy)void search();}}/></View>
- <View style={{height:340}}><StreetMap key={mapVersion} city={city} initial={center} professionalMode propertyMode userLocation={user} routePoints={route} jobs={list.map((p,i)=>({id:i+1,title:p.title,company:p.kind,pay:price(p),photo:p.photos[0],lat:p.location.lat,lon:p.location.lon}))} open={id=>{if(list[id-1])open(list[id-1]);}}/></View>
+ <View style={{height:340}}><StreetMap key={mapVersion} city={city} initial={center} professionalMode propertyMode userLocation={user} routePoints={route} jobs={visible.map((p,i)=>({id:i+1,title:p.title,company:p.kind,pay:(p.sample?'DEMO ':'')+price(p),photo:p.photos[0],lat:p.location.lat,lon:p.location.lon}))} open={id=>{if(visible[id-1])open(visible[id-1]);}}/></View>
  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{flex:1,fontWeight:'700'}}>{searched?list.length+' matching properties':'Find properties'}</Text><Chip label="My location" onPress={()=>{void locate().then(p=>{setUser(p);setCenter(p);setMapVersion(v=>v+1);}).catch(e=>setError(String(e)));}}/></View>
- {!busy&&searched&&!list.length&&<Text style={s.muted}>No matching properties. Try a different budget or city.</Text>}{cards(list)}
+ {!busy&&searched&&!list.length&&<Text style={s.muted}>No matching properties. Try a different budget or city.</Text>}{cards(visible)}
+ <Chip label={showDemo?'Hide sample properties':'Show sample properties (Bilaspur)'} active={showDemo} onPress={()=>{setShowDemo(!showDemo);if(!showDemo){setCity('Bilaspur');setKind('');setMin('');setMax('');setList([]);setCenter(centerOf('Bilaspur'));setMapVersion(v=>v+1);}}}/>
+ {showDemo&&<Text style={s.muted}>DEMO only · Fictional prices and approximate illustrative locations. No actual offer.</Text>}
  <Button label="Plotting builder" onPress={()=>setPage('plots')}/>
  </>}
  {page==='detail'&&selected&&<>
@@ -65,7 +71,7 @@ function PropertyContent({cityDefault}:{cityDefault:string}){
  <Text style={s.title}>{price(selected)}</Text><Text style={s.section}>{selected.title}</Text><Text style={s.muted}>{selected.locality} · {selected.city}</Text>
  <View style={s.card}><Text style={s.section}>Property details</Text><Text>{selected.kind} · {selected.areaSqFt} sq ft · {selected.offer==='rent'?'For rent':'For sale'}</Text><Text>{selected.facilities||'Facilities not specified'}</Text><Text style={s.section}>Description</Text><Text>{selected.description||'No description provided'}</Text></View>
  <View style={{height:240}}><StreetMap city={selected.city} initial={selected.location} professionalMode propertyMode userLocation={user} jobs={[{id:1,title:selected.title,company:selected.kind,pay:price(selected),photo:selected.photos[0],...selected.location}]}/></View>
- <Button label="Get directions" onPress={()=>void directions(selected)}/>{!!routeText&&<Text style={s.muted}>{routeText}</Text>}
+ {selected.sample?<Text style={s.muted}>Demo listing · Directions and contact disabled.</Text>:<Button label="Get directions" onPress={()=>void directions(selected)}/>}{!!routeText&&<Text style={s.muted}>{routeText}</Text>}
  <View style={s.card}><Text style={s.section}>Listed by {selected.seller||'Property owner'}</Text><Text selectable>{selected.id}</Text>{!!selected.phone&&<Button primary label="Call seller" onPress={()=>void Linking.openURL('tel:+91'+selected.phone).catch(()=>setError('Calling unavailable'))}/>}</View>
  {selected.mine&&<Button label="Edit listing" onPress={()=>edit(selected)}/>}
  </>}
