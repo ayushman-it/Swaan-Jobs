@@ -26,7 +26,7 @@ const Courses=lazy(()=>import('./Courses').then(module=>({default:module.Courses
 
 const subscribe = () => () => {};
 
-const tabs = [['home','Home'],['radar','Job Map'],['times','Feed'],['inbox-list','Inbox'],['profile','Profile']];
+const tabs = [['home','Home'],['radar','Job Map'],['times','Times'],['inbox-list','Inbox'],['profile','Profile']];
 const tabIcons: Record<string,number> = {
   home: require('../../assets/swaan/a1c08db8e2b5e56e.svg'),
   search: require('../../assets/swaan/0ebcb5601e6d2f31.svg'),
@@ -71,7 +71,7 @@ export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:
   return <View nativeID="swaan-floating" pointerEvents="box-none" style={[{paddingHorizontal:14,paddingTop:8,paddingBottom:tabInset(bottom,Platform.OS),flexShrink:0},floating&&!embedded&&{position:'absolute',bottom:0,left:0,right:0,zIndex:8}]}>
     <View nativeID="swaan-tabs" accessibilityRole="tablist" onLayout={e=>setBarWidth(e.nativeEvent.layout.width)} {...gesture.panHandlers} style={{
       width:'100%',maxWidth:480,alignSelf:'center',flexDirection:'row',padding:5,borderRadius:40,
-      ...glassSurface,backgroundColor:Platform.OS==='web'?'rgba(255,255,255,0.67)':'rgba(255,255,255,0.94)',shadowColor:'#151515',shadowOpacity:0.13,shadowRadius:15,shadowOffset:{width:0,height:6},elevation:6}}>
+      ...glassSurface,backgroundColor:Platform.OS==='web'?'rgba(255,255,255,0.67)':'rgba(255,255,255,0.94)',shadowColor:'#151515',shadowOpacity:0.05,shadowRadius:5,shadowOffset:{width:0,height:2},elevation:1}}>
       {barWidth>10&&<Animated.View pointerEvents="none" style={{position:'absolute',left:5,top:5,bottom:5,width:(barWidth-10)/items.length,borderRadius:30,borderWidth:1,borderColor:'rgba(255,255,255,.85)',backgroundColor:'rgba(213,245,66,.36)',...glassWeb(8),transform:[{translateX:Animated.multiply(position,(barWidth-10)/items.length)}]}}/>}
       {items.map(([key,title])=>{
         const selected=key===active;

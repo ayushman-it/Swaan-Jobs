@@ -87,7 +87,7 @@ jobs:
             const meta = [
               `<style>
                 [id="chat-list-item"], [id="chat-list-item"] * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-                #swaan-tabs { box-shadow: 0 3px 18px rgba(21,21,21,.12); }
+                #swaan-tabs { box-shadow: 0 1px 5px rgba(21,21,21,.05); }
                 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
                   #swaan-tabs { background-color: rgba(255,255,255,.79) !important; -webkit-backdrop-filter: saturate(155%) blur(20px); backdrop-filter: saturate(155%) blur(20px); }
                 }

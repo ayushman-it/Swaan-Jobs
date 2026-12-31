@@ -5,9 +5,9 @@ import { Animated, AccessibilityInfo, Easing, Modal, Platform, Share, Pressable,
 
 export type Go = (id:string)=>void;
 const buttonIcons={search:'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',post:'M3 7h18v14H3zM8 7V3h8v4M8 14h8m-4-4v8',phone:'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c0 2-2 2-4 2C9 20 4 15 3 7c0-2 0-4 2-4z',bookmark:'M6 3h12v18l-6-4-6 4z',check:'M4 12l5 5L20 6',share:'M12 16V3 M7 8l5-5 5 5 M5 12v9h14v-9',calendar:'M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'} as const;
-export function Button({label,onPress,icon,dark=false,primary=false,glass=false}:{label:string;onPress:()=>void;icon?:keyof typeof buttonIcons;dark?:boolean;primary?:boolean;glass?:boolean}) {
-  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={4}
-    style={({pressed})=>[s.button,icon&&{flexDirection:"row",gap:5},primary && {backgroundColor:'#D5F542',borderColor:'#D5F542'},dark && {backgroundColor:'#151515',borderColor:'#151515'},glass&&{borderRadius:10,minHeight:44,borderWidth:1,borderColor:'rgba(255,255,255,.5)',shadowColor:'#151515',shadowOpacity:.12,shadowRadius:8,shadowOffset:{width:0,height:3}},pressed && {opacity:0.6}]}>
+export function Button({label,onPress,icon,dark=false,primary=false,glass=false,disabled=false}:{label:string;onPress:()=>void;icon?:keyof typeof buttonIcons;dark?:boolean;primary?:boolean;glass?:boolean;disabled?:boolean}) {
+  return <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{disabled}} onPress={onPress} hitSlop={4}
+    style={({pressed})=>[s.button,icon&&{flexDirection:"row",gap:5},primary && {backgroundColor:'#D5F542',borderColor:'#D5F542'},dark && {backgroundColor:'#151515',borderColor:'#151515'},glass&&{borderRadius:8,minHeight:44,borderWidth:1,borderColor:dark?'#151515':primary?'#D5F542':'#E4E6DF'},disabled&&{opacity:.45},pressed && {opacity:0.6}]}>
     {icon&&<Image style={{width:16,height:16}} source={{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="'+(dark?'white':'#151515')+'" stroke-width="2">'+
       '<path d="'+buttonIcons[icon]+'" stroke-linecap="round" stroke-linejoin="round"/>'+'</svg>')}}/>}
