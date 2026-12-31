@@ -45,10 +45,7 @@ if(isset($_GET['assistant'])){
  require __DIR__.'/assistant.php';
 }
 if (isset($_GET['property'])) {
-    $uid=$_SESSION['user']??'';
-    if (!$uid || $uid==='demo') respond(401,['error'=>'Sign in with a personal account']);
-    require __DIR__.'/property.php';
-    propertyHandle($uid,$method);
+    respond(410,['error'=>'Property marketplace is no longer available']);
 }
 if (isset($_GET['gigs'])) {
     $uid=$_SESSION['user']??'';
