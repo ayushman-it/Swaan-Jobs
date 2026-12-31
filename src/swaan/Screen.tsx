@@ -26,7 +26,7 @@ const Courses=lazy(()=>import('./Courses').then(module=>({default:module.Courses
 
 const subscribe = () => () => {};
 
-const tabs = [['home','Home'],['search','Explore'],['radar','Job Map'],['times','Feed'],['inbox-list','Inbox'],['profile','Profile']];
+const tabs = [['home','Home'],['radar','Job Map'],['times','Feed'],['inbox-list','Inbox'],['profile','Profile']];
 const tabIcons: Record<string,number> = {
   home: require('../../assets/swaan/a1c08db8e2b5e56e.svg'),
   search: require('../../assets/swaan/0ebcb5601e6d2f31.svg'),
@@ -45,9 +45,9 @@ export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:
   const navigate=(key:string)=>{if(key==='times'){if(base!=='times')router.push('/times');}else go(key);};
   const items = admin ? [['admin-overview','Admin'],['desktop-directory','Screens'],['home','Home']] : tabs;
   const active = base.startsWith('explore-') || ['job','saved-jobs','saved-confirmation','matches'].includes(base)
-    ? 'search' : base==='chat' ? 'inbox-list' : admin ? 'admin-overview' : base;
+    ? 'home' : base==='search'||base==='candidates'?'home':base==='chat' ? 'inbox-list' : admin ? 'admin-overview' : base;
   // All tabs use the same safe-area inset. Only overlay feeds that reserve space below their last item.
-  const {member}=useSession();
+  const {member,navAvatar,navInitials}=useSession();
   const {bottom}=useSafeAreaInsets();
   const [barWidth,setBarWidth]=useState(0);
   const index=Math.max(0,items.findIndex(([key])=>key===active));
@@ -80,7 +80,7 @@ export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:
           style={({pressed})=>({flex:1,alignItems:'center',justifyContent:'center',minHeight:49,
             borderRadius:30,backgroundColor:selected&&barWidth<=10?'rgba(21,21,21,0.09)':pressed?'rgba(21,21,21,0.05)':'transparent'})}>
           <View>
-            <Image source={key==='times'?{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h4v5H7zM14 7h3M14 11h3M7 16h10"/></svg>')}:tabIcons[key]} accessible={false} contentFit="contain" style={{width:23,height:23,opacity:selected?1:0.86}}/>
+            {key==='profile'&&member&&navAvatar?<Image source={{uri:navAvatar}} contentFit="cover" style={{width:26,height:26,borderRadius:13,borderWidth:1,borderColor:'#D0D5C5'}}/>:key==='profile'&&member&&navInitials?<View style={{width:26,height:26,borderRadius:13,backgroundColor:'#E5EBD4',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:11,fontWeight:'800',color:'#151515'}}>{navInitials}</Text></View>:<Image source={key==='times'?{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h4v5H7zM14 7h3M14 11h3M7 16h10"/></svg>')}:tabIcons[key]} accessible={false} contentFit="contain" style={{width:23,height:23,opacity:selected?1:0.86}}/>}
             {(key==='search'||key==='radar')&&<View accessible={false} style={{position:'absolute',bottom:-2,right:-5,
               width:9,height:9,borderRadius:5,borderWidth:1.5,borderColor:'white',backgroundColor:'#EA2347'}}/>}
           </View>
@@ -258,7 +258,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
     update({...patch,forms,statuses});
     go(target);
   }
-  const navigation=admin?ids.filter(k=>k.startsWith('admin-')).map(k=>[k,screens[k].title]):[...tabs,['employer','Hiring'],['discover-skills','Swaan Skills'],['menu','Menu'],...(member?[]:[['mobile-directory','All screens']])];
+  const navigation=admin?ids.filter(k=>k.startsWith('admin-')).map(k=>[k,screens[k].title]) :[...tabs,['search','Explore'],['employer','Hiring'],['discover-skills','Swaan Skills'],['menu','Menu'],...(member?[]:[['mobile-directory','All screens']])];
   const sidebar = wide&&!auth&&!directory;
   const hasTabs=!sidebar&&!auth&&!directory&&base!=='chat';
   const intro = base==='home';

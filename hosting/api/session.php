@@ -196,4 +196,4 @@ if ($user) {
     $revision=(int)$record['revision'];
 }
 if (!session_write_close()) respond(503, ['error'=>'Session unavailable']);
-respond(200, ['otp'=>otpEnabled(),'googleClient'=>googleClient(),'state'=>$result,'user'=>$user,'revision'=>$revision]);
+respond(200, navigationIdentity((string)$user)+['otp'=>otpEnabled(),'googleClient'=>googleClient(),'state'=>$result,'user'=>$user,'revision'=>$revision]);

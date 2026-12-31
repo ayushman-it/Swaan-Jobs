@@ -228,7 +228,7 @@ function deleteAccountData(string $uid,string $password,string $confirm):never {
         $db->prepare('DELETE FROM times_posts WHERE owner=?')->execute([$uid]);
     }
     $byOwner=[
-        'times_quota'=>'owner','property_listings'=>'owner','local_gig_profiles'=>'owner','local_gig_setup'=>'owner','local_gig_proofs'=>'owner','local_public_ids'=>'owner','assistant_quota'=>'owner',
+        'google_photos'=>'owner','times_quota'=>'owner','property_listings'=>'owner','local_gig_profiles'=>'owner','local_gig_setup'=>'owner','local_gig_proofs'=>'owner','local_public_ids'=>'owner','assistant_quota'=>'owner',
         'companies'=>'owner','availability'=>'owner','avatars'=>'owner','showcase'=>'owner','career_account'=>'owner',
         'custom_categories'=>'owner','bookmarks'=>'owner','saved_people'=>'owner','courses'=>'owner',
         'push_devices'=>'owner','user_locations'=>'owner','logins'=>'owner','google_accounts'=>'owner',
@@ -261,4 +261,20 @@ function deleteAccountData(string $uid,string $password,string $confirm):never {
     global $local;
     setcookie(session_name(),'',['expires'=>1,'path'=>'/api/','httponly'=>true,'secure'=>!$local,'samesite'=>'Strict']);
     respond(200,['deleted'=>true]);
+}
+
+// Only the signed-in account's own photo and initials are returned.
+function navigationIdentity(string $uid,bool $photo=true):array{
+    if(!$uid||$uid==='demo')return ['navAvatar'=>'','navInitials'=>''];
+    $db=db();
+    $q=$db->prepare('SELECT a.email,m.name FROM accounts a LEFT JOIN members m ON m.id=a.id WHERE a.id=?');$q->execute([$uid]);$person=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$person)return ['navAvatar'=>'','navInitials'=>''];
+    $source=trim((string)($person['name']??''));if($source==='')$source=explode('@',(string)$person['email'])[0];
+    preg_match_all('/(?:^|[\s._-])([\p{L}\p{N}])/u',$source,$matches);$initials=implode('',array_slice($matches[1]??[],0,2));
+    $result=['navInitials'=>strtoupper($initials?:'S')];
+    if(!$photo)return $result;
+    $image='';
+    if(tableExists($db,'avatars')){$q=$db->prepare('SELECT image FROM avatars WHERE owner=?');$q->execute([$uid]);$value=(string)$q->fetchColumn();if(str_starts_with($value,'data:image/')&&strlen($value)<=200000)$image=$value;}
+    if(!$image&&tableExists($db,'google_photos')){$q=$db->prepare('SELECT url FROM google_photos WHERE owner=?');$q->execute([$uid]);$value=(string)$q->fetchColumn();if(preg_match('~^https://lh[0-9]+\.googleusercontent\.com/[^\s]+$~D',$value))$image=$value;}
+    return $result+['navAvatar'=>$image];
 }

@@ -39,12 +39,13 @@ export function changePassword(currentPassword:string,newPassword:string){
 export function deleteAccount(password:string,confirm:string){
   return request('POST',JSON.stringify({action:'delete-account',password,confirm}));
 }
-const Context = createContext({unreadCount:0,demo:initial, update: (_patch:Partial<State>)=>{},notify:(_notice:Notice)=>{},synced:false,
+const Context = createContext({navAvatar:'',navInitials:'',unreadCount:0,demo:initial, update: (_patch:Partial<State>)=>{},notify:(_notice:Notice)=>{},synced:false,
   accountId:"", member:false, signedIn:false, loading:false,otp:false,googleClient:'',login:async (_email:string,_password:string,_name?:string,_code?:string,_google?:boolean)=>{},loginWithCode:async (_email:string,_code:string)=>{},clearSession:()=>{}});
 export const useSession = () => useContext(Context);
 export function SessionProvider({children}:{children:ReactNode}) {
   const [demo,set] = useState(initial);
   const [accountId,setAccountId]=useState('');
+  const [navAvatar,setNavAvatar]=useState(''),[navInitials,setNavInitials]=useState('');
   const [member,setMember]=useState(false);
   const [signedIn,setSignedIn]=useState(false);
   const [notice,notify]=useState<Notice>();
@@ -62,6 +63,8 @@ export function SessionProvider({children}:{children:ReactNode}) {
         if(!response.ok)return;
         const result=await response.json();
         if(!active)return;
+        if(typeof result.navAvatar==='string')setNavAvatar(result.navAvatar);
+        if(typeof result.navInitials==='string')setNavInitials(result.navInitials);
         setUnreadCount(result.total);
         if(latest!==undefined&&result.latest>latest){
           notify(current=>current??{message:result.candidateMatch?'Matching candidate nearby!':result.matchTitle?'New opportunity near you · '+result.matchTitle:'New activity · Check notifications'});
@@ -97,14 +100,14 @@ export function SessionProvider({children}:{children:ReactNode}) {
   const queue=useRef(Promise.resolve());
   const previous=useRef(snapshot(initial));
   const version=useRef(0);
-  function restore(result:{state:(State&{vacancy:string})|null;revision:number;user:string|null;otp?:boolean;googleClient?:string}){
+  function restore(result:{state:(State&{vacancy:string})|null;revision:number;user:string|null;otp?:boolean;googleClient?:string;navAvatar?:string;navInitials?:string}){
     setProviders({otp:!!result.otp,googleClient:result.googleClient||''});
     const data=result.state;
     version.current=result.revision;
     const next=data?{...initial,...data,statuses:{...data.statuses,listings:data.vacancy}}:initial;
     previous.current=snapshot(next);
     set(next);
-    setAccountId(result.user||'');
+    setAccountId(result.user||'');setNavAvatar(result.navAvatar||'');setNavInitials(result.navInitials||'');
     setMember(!!result.user&&result.user!=='demo');
     setSignedIn(!!result.user);
     setMode('ready');
@@ -176,7 +179,7 @@ export function SessionProvider({children}:{children:ReactNode}) {
   const clearSession=()=>{
     setSignedIn(false);setMember(false);setAccountId('');set(initial);previous.current=snapshot(initial);setMode('ready');
   };
-  return <Context.Provider value={{...providers,accountId:member?accountId:"",unreadCount,demo,update,notify,synced:signedIn&&mode==='ready',login,loginWithCode,clearSession,member,signedIn,loading:mode==='loading'}}>
+  return <Context.Provider value={{...providers,navAvatar:member?navAvatar:'',navInitials:member?navInitials:'',accountId:member?accountId:"",unreadCount,demo,update,notify,synced:signedIn&&mode==='ready',login,loginWithCode,clearSession,member,signedIn,loading:mode==='loading'}}>
     {mode==='offline'&&<Text accessibilityRole="alert" style={{padding:10,backgroundColor:'#fff3cf'}}>Changes not synced. Reload to check the latest saved version.</Text>}
     {children}
     {notice&&<View style={{position:'absolute',bottom:96,maxWidth:'92%',alignSelf:'center',backgroundColor:'#171717',

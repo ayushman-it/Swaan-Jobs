@@ -178,7 +178,7 @@ if ($method==='GET' && $op==='unread-count') {
     $latestRow=queryWork("SELECT n.action,e.title FROM events n LEFT JOIN entries e ON n.job=e.id AND e.removed=0 WHERE n.id=? AND n.recipient=?",$summary['latest'],$uid)->fetch();
     $match=($latestRow&&$latestRow['action']==='job-match')?($latestRow['title']?:null):null;
     $candidateMatch=($latestRow&&$latestRow['action']==='candidate-match');
-    respond(200,['matchTitle'=>$match,'candidateMatch'=>$candidateMatch,'total'=>(int)$summary['total'],'latest'=>(int)$summary['latest']]);
+    respond(200,navigationIdentity($uid)+['matchTitle'=>$match,'candidateMatch'=>$candidateMatch,'total'=>(int)$summary['total'],'latest'=>(int)$summary['latest']]);
 }
 if ($method==='GET' && in_array($op,['resume','photo','public-resume'],true)) {
     if ($op==='public-resume') {

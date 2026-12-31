@@ -28,9 +28,11 @@ function googleLogin(string $code):string {
     if(!$sub||($profile['email_verified']??false)!==true||!filter_var($email,FILTER_VALIDATE_EMAIL))
         respond(403,['error'=>'Use a verified Google account.']);
     $db=authTables();
+    $db->exec('CREATE TABLE IF NOT EXISTS google_photos(owner TEXT PRIMARY KEY,url TEXT NOT NULL)');
+    $photo=is_string($profile['picture']??null)&&preg_match('~^https://lh[0-9]+\\.googleusercontent\\.com/[^\\s]+$~D',$profile['picture'])&&strlen($profile['picture'])<=1000?$profile['picture']:'';
     $q=$db->prepare('SELECT owner FROM google_accounts WHERE subject=?');
     $q->execute([$sub]);
-    if($id=$q->fetchColumn())return $id;
+    if($id=$q->fetchColumn()){if($photo)$db->prepare('INSERT OR REPLACE INTO google_photos VALUES(?,?)')->execute([$id,$photo]);return $id;}
     $db->beginTransaction();
     $id=bin2hex(random_bytes(16));
     $add=$db->prepare('INSERT OR IGNORE INTO accounts(id,email,password_hash) VALUES(?,?,?)');
@@ -42,6 +44,7 @@ function googleLogin(string $code):string {
     $name=trim($profile['name']??'');
     $db->prepare('INSERT INTO members(id,name) VALUES(?,?)')->execute([$id,$name&&strlen($name)<=100?$name:'Swaan member']);
     $db->prepare('INSERT INTO google_accounts VALUES(?,?)')->execute([$sub,$id]);
+    if($photo)$db->prepare('INSERT OR REPLACE INTO google_photos VALUES(?,?)')->execute([$id,$photo]);
     $db->commit();
     return $id;
 }
