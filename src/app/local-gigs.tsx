@@ -6,6 +6,7 @@ import {Image} from 'expo-image';
 import {StreetMap} from '@/swaan/StreetMap';
 import {mapDistanceLabel} from '@/swaan/radarTools';
 import {Panel} from '@/swaan/Motion';
+import {BottomTabs} from '@/swaan/Screen';
 import {api,useSession} from '@/swaan/session';
 import {s,Button,Logo} from '@/swaan/ui';
 type Point={lat:number;lon:number};
@@ -14,7 +15,6 @@ type Page='home'|'list'|'map'|'detail'|'join'|'info'|'service'|'consent'|'dashbo
 const categories=['electrician','plumber','driver','carpenter','ac service','appliance repair','painter','engineer','it support','part-time'];
 const paths=['M13 2L4 14h7l-1 8 10-12h-7z','M14 6l4-4 4 4-4 4-3-1-9 11-4-4 11-9z','M3 15V9l3-5h12l3 5v6H3zM5 15v4m14-4v4M3 10h18','M3 6l5-4 8 6-3 3-3-2-6 13-4-2 7-13z'];
 const extraPaths=['M3 4h18v12H3zM6 12h12M7 18l-2 3m12-3 2 3','M9 2h6l1 4 4 1 2 5-3 3 1 4-5 3-3-3-4 1-4-4 2-4-2-4 4-2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6','M3 3h14v7H3zM17 6h4v7h-9v3m-2 0h4v6h-4z','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'];
-const tabs=[['home','Home',require('../../assets/swaan/a1c08db8e2b5e56e.svg')],['search','Explore',require('../../assets/swaan/0ebcb5601e6d2f31.svg')],['radar','Job Map',require('../../assets/swaan/0db14b6464235bd6.svg')],['inbox-list','Inbox',require('../../assets/swaan/6c0ade88b0b8bfc4.svg')],['profile','Profile',require('../../assets/swaan/49325c3bc91c11c1.svg')]] as const;
 const title=(v:string)=>v.charAt(0).toUpperCase()+v.slice(1);
 const hindi:Record<string,string>={electrician:'बिजली मिस्त्री',plumber:'प्लंबर',driver:'ड्राइवर',carpenter:'बढ़ई','ac service':'एसी सर्विस','appliance repair':'उपकरण मरम्मत',painter:'पेंटर',engineer:'इंजीनियर','it support':'कंप्यूटर सहायता','part-time':'पार्ट टाइम'};
 const synonyms:Record<string,string>={electrician:'electric electrical wiring wire bijli बिजली',plumber:'plumbing pipe tap nal नल',driver:'driving chauffeur cab car gaadi गाड़ी',carpenter:'wood furniture carpentry carpenter badhai बढ़ई','ac service':'air conditioner cooling ac repair','appliance repair':'washing machine fridge refrigerator repair mechanic',painter:'paint painting colour color rang रंग',engineer:'engineering technician','it support':'computer laptop software hardware tech','part-time':'part time freelance helper'};
@@ -142,6 +142,6 @@ export default function LocalGigs(){
  {!online&&<Button label="Edit profile, phone & pricing" onPress={()=>go('info')}/>}
  </>}
  {!!message&&<Text accessibilityLiveRegion="polite" style={s.muted}>{message}</Text>}
- </ScrollView>{(page==='home'||page==='detail'||page==='dashboard')&&<View style={g.bottom}>{tabs.map(([id,label,asset])=><Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:id==='home'}} onPress={()=>router.push({pathname:'/',params:{screen:id}})} style={[g.tab,id==='home'&&{borderTopColor:'#D5F542'}]}><Image source={asset} style={{width:23,height:23}} contentFit="contain"/><Text style={{fontSize:11,fontWeight:id==='home'?'700':'400'}}>{label}</Text></Pressable>)}</View>}</SafeAreaView>;
+ </ScrollView>{(page==='home'||page==='detail'||page==='dashboard')&&<BottomTabs base="home" admin={false} embedded go={screen=>router.push({pathname:'/',params:{screen}})}/>}</SafeAreaView>;
 }
 const g=StyleSheet.create({header:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',padding:12,borderBottomWidth:1,borderColor:'#E4E6DF'},heading:{flexDirection:'row',alignItems:'center',paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'},content:{padding:12,gap:9,maxWidth:620,width:'100%',alignSelf:'center'},grid:{flexDirection:'row',flexWrap:'wrap',gap:6},search:{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,borderWidth:1,borderColor:'#C9CBC5',borderRadius:0},bottom:{flexDirection:'row',borderTopWidth:1,borderColor:'#E4E6DF',backgroundColor:'white',paddingBottom:6},tab:{flex:1,alignItems:'center',gap:4,paddingVertical:9,borderTopWidth:2,borderTopColor:'transparent'},tile:{width:'23.5%',minHeight:58,borderWidth:1,borderColor:'#E4E6DF',borderRadius:0,alignItems:'center',justifyContent:'center',gap:8},highlight:{backgroundColor:'#F0F8D3',padding:10,gap:6,borderRadius:0},chip:{paddingHorizontal:10,paddingVertical:7,borderWidth:1,borderColor:'#E4E6DF',borderRadius:0},worker:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:8,borderBottomWidth:1,borderColor:'#E4E6DF'},avatar:{width:44,height:44,borderRadius:0,backgroundColor:'#F0F2EB',alignItems:'center',justifyContent:'center'}});

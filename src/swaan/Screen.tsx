@@ -26,7 +26,7 @@ const Courses=lazy(()=>import('./Courses').then(module=>({default:module.Courses
 
 const subscribe = () => () => {};
 
-const tabs = [['home','Home'],['search','Explore'],['radar','Job Map'],['inbox-list','Inbox'],['profile','Profile']];
+const tabs = [['home','Home'],['search','Explore'],['radar','Job Map'],['times','Feed'],['inbox-list','Inbox'],['profile','Profile']];
 const tabIcons: Record<string,number> = {
   home: require('../../assets/swaan/a1c08db8e2b5e56e.svg'),
   search: require('../../assets/swaan/0ebcb5601e6d2f31.svg'),
@@ -42,6 +42,7 @@ export function tabInset(bottom:number,os:string){
 }
 
 export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:boolean; go:Go;embedded?:boolean}) {
+  const navigate=(key:string)=>{if(key==='times'){if(base!=='times')router.push('/times');}else go(key);};
   const items = admin ? [['admin-overview','Admin'],['desktop-directory','Screens'],['home','Home']] : tabs;
   const active = base.startsWith('explore-') || ['job','saved-jobs','saved-confirmation','matches'].includes(base)
     ? 'search' : base==='chat' ? 'inbox-list' : admin ? 'admin-overview' : base;
@@ -52,7 +53,7 @@ export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:
   const index=Math.max(0,items.findIndex(([key])=>key===active));
   const targetIndex=useRef(index);targetIndex.current=index;
   const widthRef=useRef(0);widthRef.current=barWidth;
-  const goRef=useRef(go);goRef.current=go;
+  const goRef=useRef(navigate);goRef.current=navigate;
   const itemsRef=useRef(items);itemsRef.current=items;
   const position=useRef(new Animated.Value(index)).current;
   const start=useRef(index);
@@ -69,17 +70,17 @@ export function BottomTabs({base, admin, go,embedded=false}:{base:string; admin:
   const floating=base==='inbox-list'||base==='home'||base==='search'||base==='radar'||(member&&base==='profile');
   return <View nativeID="swaan-floating" pointerEvents="box-none" style={[{paddingHorizontal:14,paddingTop:8,paddingBottom:tabInset(bottom,Platform.OS),flexShrink:0},floating&&!embedded&&{position:'absolute',bottom:0,left:0,right:0,zIndex:8}]}>
     <View nativeID="swaan-tabs" accessibilityRole="tablist" onLayout={e=>setBarWidth(e.nativeEvent.layout.width)} {...gesture.panHandlers} style={{
-      width:'100%',maxWidth:440,alignSelf:'center',flexDirection:'row',padding:5,borderRadius:40,
+      width:'100%',maxWidth:480,alignSelf:'center',flexDirection:'row',padding:5,borderRadius:40,
       ...glassSurface,backgroundColor:Platform.OS==='web'?'rgba(255,255,255,0.67)':'rgba(255,255,255,0.94)',shadowColor:'#151515',shadowOpacity:0.13,shadowRadius:15,shadowOffset:{width:0,height:6},elevation:6}}>
       {barWidth>10&&<Animated.View pointerEvents="none" style={{position:'absolute',left:5,top:5,bottom:5,width:(barWidth-10)/items.length,borderRadius:30,borderWidth:1,borderColor:'rgba(255,255,255,.85)',backgroundColor:'rgba(213,245,66,.36)',...glassWeb(8),transform:[{translateX:Animated.multiply(position,(barWidth-10)/items.length)}]}}/>}
       {items.map(([key,title])=>{
         const selected=key===active;
         return <Pressable key={key} accessibilityRole="tab" accessibilityLabel={title}
-          accessibilityState={{selected}} onPress={()=>go(key)}
+          accessibilityState={{selected}} onPress={()=>navigate(key)}
           style={({pressed})=>({flex:1,alignItems:'center',justifyContent:'center',minHeight:49,
             borderRadius:30,backgroundColor:selected&&barWidth<=10?'rgba(21,21,21,0.09)':pressed?'rgba(21,21,21,0.05)':'transparent'})}>
           <View>
-            <Image source={tabIcons[key]} accessible={false} contentFit="contain" style={{width:24,height:24,opacity:selected?1:0.86}}/>
+            <Image source={key==='times'?{uri:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h4v5H7zM14 7h3M14 11h3M7 16h10"/></svg>')}:tabIcons[key]} accessible={false} contentFit="contain" style={{width:23,height:23,opacity:selected?1:0.86}}/>
             {(key==='search'||key==='radar')&&<View accessible={false} style={{position:'absolute',bottom:-2,right:-5,
               width:9,height:9,borderRadius:5,borderWidth:1.5,borderColor:'white',backgroundColor:'#EA2347'}}/>}
           </View>
@@ -270,7 +271,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
     <KeyboardAvoidingView style={{flex:1,minHeight:0}} behavior={Platform.OS==='ios'?'padding':undefined}>
       <View style={{flex:1,flexDirection:'row',width:'100%',maxWidth:base==='radar'?undefined:sidebar?1180:620,alignSelf:'center'}}>
         {sidebar&&<ScrollView style={{maxWidth:245,backgroundColor:'#fafafa'}} contentContainerStyle={{padding:22,gap:6}}>
-          <Logo/>{!admin&&<PlanTeaser compact open={()=>setPlans(true)}/>}{navigation.map(([key,title])=><Text accessibilityRole="link" style={[s.link,{color:key===base?'#165aa6':'#333'}]} key={key} onPress={()=>go(key)}>{title}</Text>)}
+          <Logo/>{!admin&&<PlanTeaser compact open={()=>setPlans(true)}/>}{navigation.map(([key,title])=><Text accessibilityRole="link" style={[s.link,{color:key===base?'#165aa6':'#333'}]} key={key} onPress={()=>key==='times'?router.push('/times'):go(key)}>{title}</Text>)}
         </ScrollView>}
         <View style={s.fill}>
           {base!=='chat'&&<><View style={[s.row,{minHeight:isExplore?48:60,flexShrink:0,backgroundColor:intro?'rgba(255,255,255,.83)':'#fff',...(intro?glassWeb(18):{}),zIndex:1,gap:4,paddingHorizontal:8,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
