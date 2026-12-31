@@ -12,8 +12,17 @@ export function generateRectangularDraft(width:number,depth:number,plotWidth:num
   const values=[width,depth,plotWidth,plotDepth];
   if(values.some(v=>!Number.isFinite(v)||v<=0)) throw new Error('Positive finite dimensions required');
   const columns=Math.floor(width/plotWidth),rows=Math.floor(depth/plotDepth);
-  if(columns*rows>500) throw new Error('Draft limit exceeded');
+  if(!Number.isFinite(columns)||!Number.isFinite(rows)||columns<1||rows<1||columns*rows>500) throw new Error('Draft limit exceeded');
   const plots:DraftPlot[]=[];
   for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) plots.push({number:plots.length+1,x:col*plotWidth,y:row*plotDepth,width:plotWidth,depth:plotDepth,areaSqFt:plotWidth*plotDepth*10.7639104167,status:'available'});
   return plots;
+}
+
+export type GeoPoint={lat:number;lon:number};
+// Surveyed southwest origin and clockwise bearing from east. Approximation for small sites only.
+export function geographicPlots(origin:GeoPoint,bearing:number,plots:DraftPlot[]){
+ const cos=Math.cos(origin.lat*Math.PI/180),a=bearing*Math.PI/180;
+ if(!Number.isFinite(bearing)||Math.abs(origin.lat)>80||Math.abs(origin.lon)>179||!Number.isFinite(origin.lat)||!Number.isFinite(origin.lon))throw new Error('Invalid surveyed origin');
+ const point=(x:number,y:number)=>({lat:origin.lat+(y*Math.cos(a)-x*Math.sin(a))/111320,lon:origin.lon+(x*Math.cos(a)+y*Math.sin(a))/(111320*cos)});
+ return plots.map(p=>({...p,corners:[point(p.x,p.y),point(p.x+p.width,p.y),point(p.x+p.width,p.y+p.depth),point(p.x,p.y+p.depth)]}));
 }

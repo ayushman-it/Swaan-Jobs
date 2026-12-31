@@ -55,7 +55,7 @@ function propertyHandle(string $uid,string $method): never {
   $q=$db->prepare($sql.' ORDER BY updated DESC LIMIT 100');$q->execute($args);
   $rows=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row){
    $d=json_decode($row['details'],true,32,JSON_THROW_ON_ERROR);
-   $rows[]=array_merge($d,['id'=>$row['id'],'city'=>$row['city'],'kind'=>$row['kind'],'offer'=>$row['offer'],'price'=>(int)$row['price'],'published'=>(bool)$row['published'],'mine'=>$row['owner']===$uid]);
+   $rows[]=array_merge($d,['id'=>$row['id'],'city'=>$row['city'],'kind'=>$row['kind'],'offer'=>$row['offer'],'price'=>(int)$row['price'],'published'=>(bool)$row['published'],'mine'=>$row['owner']===$uid,'sellerId'=>$row['published']?$row['owner']:null]);
   }
   respond(200,['listings'=>$rows]);
  }
@@ -99,7 +99,12 @@ function propertyHandle(string $uid,string $method): never {
   $statuses=$layout['statuses']??[];
   if(!is_array($statuses)||count($statuses)!==$n)respond(422,['error'=>'Invalid inventory']);
   foreach($statuses as $status)if(!in_array($status,['available','booked','sold'],true))respond(422,['error'=>'Invalid plot status']);
-  $layout=['width'=>$w,'depth'=>$h,'plotWidth'=>$pw,'plotDepth'=>$ph,'statuses'=>array_values($statuses)];
+  $geo=null;
+  if(isset($layout['geo'])){
+   $g=$layout['geo'];if(!is_array($g)||$w>2000||$h>2000||($g['confirmed']??false)!==true)respond(422,['error'=>'Confirm surveyed origin for sites up to 2 km']);
+   $geo=['lat'=>propertyNumber($g['lat']??null,-80,80),'lon'=>propertyNumber($g['lon']??null,-179,179),'bearing'=>propertyNumber($g['bearing']??null,0,360),'confirmed'=>true];
+  }
+  $layout=['width'=>$w,'depth'=>$h,'plotWidth'=>$pw,'plotDepth'=>$ph,'statuses'=>array_values($statuses),'geo'=>$geo];
  }
  $d=['layout'=>$layout,'title'=>$title,'areaSqFt'=>$area,'location'=>['lat'=>$lat,'lon'=>$lon],'photos'=>array_values($photos),'description'=>propertyText($p['description']??'',5000),'locality'=>propertyText($p['locality']??'',150),'facilities'=>propertyText($p['facilities']??'',500),'seller'=>propertyText($p['seller']??'',100),'phone'=>$phone];
  if($method==='POST'){
