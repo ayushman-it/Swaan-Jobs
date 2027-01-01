@@ -267,7 +267,7 @@ export function Screen({id,listing,returnTo}:{id:string;listing?:string;returnTo
     const [label,target]=spec.actions[i];
     return <Button key={label} primary={i===0} label={busy&&i===0?(base==='sign-up'?'Creating account…':'Signing in…'):label} onPress={()=>act(label,target,i)}/>;
   };
-  return <SafeAreaView edges={hasTabs?['top','left','right']:base==='chat'&&Platform.OS==='web'?['top','left','right']:undefined} nativeID={hasTabs?'swaan-tab-screen':base==='chat'?'swaan-chat':'swaan-screen'} style={[s.fill,{backgroundColor:'#F5F6F1'}]}>
+  return <SafeAreaView edges={hasTabs?['top','left','right']:base==='chat'&&Platform.OS==='web'?['top','left','right']:undefined} nativeID={hasTabs?'swaan-tab-screen':base==='chat'?'swaan-chat':'swaan-screen'} style={[s.fill,{backgroundColor:'white'}]}>
     <KeyboardAvoidingView style={{flex:1,minHeight:0}} behavior={Platform.OS==='ios'?'padding':undefined}>
       <View style={{flex:1,flexDirection:'row',width:'100%',maxWidth:base==='radar'?undefined:sidebar?1180:620,alignSelf:'center'}}>
         {sidebar&&<ScrollView style={{maxWidth:245,backgroundColor:'#fafafa'}} contentContainerStyle={{padding:22,gap:6}}>

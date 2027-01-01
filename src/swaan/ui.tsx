@@ -68,7 +68,7 @@ export function Introduction({go,splash}:{go:Go;splash:boolean}) {
 }
 
 export const s = StyleSheet.create({
-  fill:{flex:1,backgroundColor:'#F5F6F1'},
+  fill:{flex:1,backgroundColor:'white'},
   row:{flexDirection:'row',alignItems:'center',gap:10},
   link:{fontWeight:'700',color:'#151515',paddingVertical:12},
   title:{fontWeight:'700',fontSize:23,lineHeight:29,color:'#151515',letterSpacing:-0.45},

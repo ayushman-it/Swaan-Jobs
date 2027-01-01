@@ -75,7 +75,7 @@ export function Conversation({unlock,prefill,sender,contacts=[],outreach=false,n
   }
   const firstIncoming=lines.findIndex(m=>!m.mine);
   const fallback=company&&!lines.some(l=>!l.mine&&l.intro);
-  return <View style={[s.fill,{backgroundColor:'#F5F6F1',minHeight:0}]}>
+  return <View style={[s.fill,{backgroundColor:'white',minHeight:0}]}>
     <View style={[s.row,{minHeight:56,paddingHorizontal:10,paddingVertical:7,backgroundColor:'rgba(255,255,255,.94)',borderBottomWidth:1,borderColor:'#E4E6DF',gap:8,flexShrink:0,...glassWeb(18)}]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" style={{width:36,height:36,alignItems:'center',justifyContent:'center'}}
         onPress={()=>router.canGoBack()?router.back():router.replace({pathname:'/',params:{screen:'inbox-list'}})}>
