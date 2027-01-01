@@ -21,15 +21,15 @@ export function IconActions({share,save,saved}:{share:()=>void;save:()=>void;sav
     </Pressable>)}
   </View>;
 }
-export function Portrait({name,value,size=68}:{name:string;value?:string;size?:number}){
+export function Portrait({name,value,size=68,rounded=false}:{name:string;value?:string;size?:number;rounded?:boolean}){
   const inverse=value==='inverse';
   const uploaded=value?.startsWith('data:');
-  return <View style={{width:size,height:size,alignItems:'center',justifyContent:'center',backgroundColor:inverse?'#151515':'#eee'}}>
+  return <View style={{width:size,height:size,borderRadius:rounded?18:0,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:inverse?'#151515':'#eee'}}>
     {inverse||value==='initials'?<Text style={{fontWeight:'700',fontSize:size*.36,color:inverse?'white':'#151515'}}>{name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</Text>:
     <Image source={{uri:uploaded?value:portrait}} style={{width:uploaded?size:size*.6,height:uploaded?size:size*.6}}/>}
   </View>;
 }
-export function AvatarSetup({name,value,change,upload,deviceOnly=false}:{name:string;value?:string;change:(v:string)=>void;upload?:(f:File)=>void;deviceOnly?:boolean}){
+export function AvatarSetup({name,value,change,upload,deviceOnly=false,compact=false}:{name:string;value?:string;change:(v:string)=>void;upload?:(f:File)=>void;deviceOnly?:boolean;compact?:boolean}){
   const [editing,set]=useState(false);
   const [localPhoto,setLocalPhoto]=useState('');
   const {notify}=useSession();
@@ -62,11 +62,11 @@ export function AvatarSetup({name,value,change,upload,deviceOnly=false}:{name:st
   }
   return <View style={{gap:5,alignItems:'center'}}>
     <Pressable accessibilityRole="button" accessibilityLabel="Upload profile photo" onPress={()=>set(true)} style={{position:'relative'}}>
-      <Portrait name={name} value={value?.startsWith('data:')?value:localPhoto||value} size={76}/><View style={{position:'absolute',bottom:-2,right:-2,backgroundColor:'#151515',width:24,height:24,borderWidth:2,borderColor:'white',alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'700'}}>＋</Text></View>
+      <Portrait name={name} value={value?.startsWith('data:')?value:localPhoto||value} size={compact?88:76} rounded={compact}/><View style={{position:'absolute',bottom:-2,right:-2,backgroundColor:'#151515',width:24,height:24,borderRadius:compact?12:0,borderWidth:2,borderColor:'white',alignItems:'center',justifyContent:'center'}}><Text style={{color:'white',fontWeight:'700'}}>＋</Text></View>
     </Pressable>
     {Platform.OS==='web'&&(upload||deviceOnly)&&<input hidden ref={input} aria-label="Choose profile photo" type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(file)void choose(file);e.target.value='';}}/>}
     <Pressable accessibilityRole="button" onPress={()=>set(!editing)} style={{paddingVertical:4}}>
-      <Text style={{fontWeight:'600',textDecorationLine:'underline'}}>Avatar options</Text>
+      <Text style={{fontWeight:'600',fontSize:compact?11:14,color:'#555',textDecorationLine:compact?'none':'underline'}}>{compact?'Edit photo':'Avatar options'}</Text>
     </Pressable>
     <Panel open={editing} close={()=>set(false)}><View style={{padding:16,gap:12}}>
       <View style={[s.row,{justifyContent:'space-between'}]}><Text style={{fontSize:18,fontWeight:'700'}}>Profile photo</Text><Pressable accessibilityRole="button" accessibilityLabel="Close photo options" onPress={()=>set(false)} style={{padding:8}}><Text style={{fontSize:22}}>×</Text></Pressable></View>
