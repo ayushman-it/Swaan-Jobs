@@ -346,19 +346,19 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     const hasVacancy=entries.some(e=>e.kind==='job'&&e.owner===me);
     const radarOn=liveRadar.settings.sharing;
     const hiringOn=liveRadar.settings.hiringLive;
-    const bar=member?<View style={{backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',padding:6,gap:4}}>
+    const bar=member?<View style={{backgroundColor:'white',borderRadius:18,borderWidth:1,borderColor:'#DFE2D8',padding:8,gap:6,shadowColor:'#151515',shadowOpacity:.1,shadowRadius:10,shadowOffset:{width:0,height:4},elevation:3}}>
       <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
         <Pressable accessibilityRole="switch" accessibilityLabel="Live radar" accessibilityState={{checked:radarOn,disabled:liveRadar.busy}} disabled={liveRadar.busy} onPress={()=>void liveRadar.setSharing(!radarOn)}
-          style={{flex:1,minWidth:0,minHeight:44,paddingHorizontal:7,backgroundColor:radarOn?'#D5F542':'#F5F6F1',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
-          <ControlIcon name="radar" size={16}/><Text style={{fontSize:11,fontWeight:'700',color:'#151515'}}>{radarOn?'Radar on':'Radar off'}</Text>
+          style={{flex:1,minWidth:0,minHeight:44,borderRadius:22,paddingHorizontal:7,backgroundColor:radarOn?'#D5F542':'#F5F6F1',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
+          <ControlIcon name="radar" size={16}/><Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>{radarOn?'Radar on':'Radar off'}</Text>
         </Pressable>
         {hasVacancy&&<Pressable accessibilityRole="switch" accessibilityLabel="Hiring live" accessibilityState={{checked:hiringOn,disabled:liveRadar.busy}} disabled={liveRadar.busy} onPress={()=>void liveRadar.setHiringLive(!hiringOn)}
-          style={{flex:1,minWidth:0,minHeight:44,paddingHorizontal:7,backgroundColor:hiringOn?'#151515':'#F5F6F1',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
-          <ControlIcon name="brief" size={16} color={hiringOn?'#D5F542':'#151515'}/><Text style={{fontSize:11,fontWeight:'700',color:hiringOn?'#D5F542':'#151515'}}>{hiringOn?'Hiring live':'Hire nearby'}</Text>
+          style={{flex:1,minWidth:0,minHeight:44,borderRadius:22,paddingHorizontal:7,backgroundColor:hiringOn?'#151515':'#F5F6F1',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,opacity:liveRadar.busy?0.65:1}}>
+          <ControlIcon name="brief" size={16} color={hiringOn?'#D5F542':'#151515'}/><Text style={{fontSize:12,fontWeight:'700',color:hiringOn?'#D5F542':'#151515'}}>{hiringOn?'Hiring live':'Hire nearby'}</Text>
         </Pressable>}
       </View>
       {!!liveRadar.message&&<Text accessibilityRole="alert" style={{fontSize:11,color:'#555'}}>{liveRadar.message}</Text>}
-      {radarOn&&liveRadar.status==='active'&&!liveRadar.message&&<Text style={{fontSize:10,color:'#555',paddingHorizontal:2}}>{merged.length} map jobs · {liveRadar.jobs.length} live matches{hiringOn?' · '+liveRadar.candidates.length+' candidates':''} · Approx. locations</Text>}
+      {radarOn&&liveRadar.status==='active'&&!liveRadar.message&&<Text style={{fontSize:11,lineHeight:15,color:'#555',paddingHorizontal:4,textAlign:'center'}}>{merged.length} map jobs · {liveRadar.jobs.length} live matches{hiringOn?' · '+liveRadar.candidates.length+' candidates':''} · Approx. locations</Text>}
     </View>:undefined;
     return <StreetMap key={demo.city} city={demo.city} initial={first&&first.lat!=null&&first.lon!=null?{lat:first.lat,lon:first.lon}:undefined}
       jobs={merged} candidates={liveRadar.candidates} radarKm={liveRadar.settings.radiusKm}
