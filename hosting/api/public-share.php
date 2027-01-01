@@ -28,6 +28,9 @@ function publicShareRow(PDO $db,string $kind,string $id):?array{
 function publicShareGet(string $method):never{
  if($method!=='GET')respond(405,['error'=>'Read only']);
  $kind=is_string($_GET['kind']??null)?$_GET['kind']:'';$id=is_string($_GET['id']??null)?$_GET['id']:'';
+ if($kind==='times'&&$id===''){
+  try{$q=db()->query("SELECT p.id FROM times_posts p JOIN members m ON m.id=p.owner JOIN accounts a ON a.id=p.owner WHERE p.hidden=0 AND p.owner<>'demo' ORDER BY p.id DESC LIMIT 50");$posts=[];foreach($q->fetchAll(PDO::FETCH_COLUMN) as $pid){$p=publicShareRow(db(),'times',(string)$pid);if($p)$posts[]=$p;}respond(200,['posts'=>$posts]);}catch(PDOException $e){respond(503,['error'=>'Content temporarily unavailable']);}
+ }
  try{$row=publicShareRow(db(),$kind,$id);}catch(PDOException $e){error_log('Public share storage unavailable');respond(503,['error'=>'Content temporarily unavailable']);}
  if(!$row)respond(404,['error'=>'This content is no longer public or available']);
  respond(200,['content'=>$row]);
