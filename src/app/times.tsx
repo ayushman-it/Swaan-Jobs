@@ -63,7 +63,7 @@ export default function Times(){
  function publish(){if(!body.trim()||!tags.length)return;void mutate('create',{title,body,topics:tags,image:photo,video:video.trim()},()=>{setTitle('');setBody('');setPhoto('');setVideo('');setVideoField(false);setTags(['Career growth']);resetFeed();setPage('feed');notify({message:'Post published'});});}
  async function openComments(post:Post){if(!member){requireLogin(post.id);return;}setCurrent(post);setComments([]);setComment('');setPage('comments');setError('');try{const data=await request('&view=comments&id='+post.id);setComments(data.comments);}catch(e){setError(err(e));}}
  async function reloadComments(){if(current){const data=await request('&view=comments&id='+current.id);setComments(data.comments);}}
- const shareLink=(post:Post)=>'https://cuboidsoft.in/swaanjobs/times?post='+encodeURIComponent(String(post.id));
+ const shareLink=(post:Post)=>'https://cuboidsoft.in/swaanjobs/?screen=times&post='+encodeURIComponent(String(post.id));
  const shareText=(post:Post)=>(post.title||'Career update')+'\nBy '+post.name+' · Swaan Times\n\n'+post.body.slice(0,180)+(post.body.length>180?'…':'')+'\n\nRead on Swaan Times';
  async function share(post:Post,method:'native'|'copy'|'whatsapp'='native'){
   const link=shareLink(post),message=shareText(post);
