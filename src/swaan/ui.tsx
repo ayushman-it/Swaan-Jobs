@@ -67,15 +67,24 @@ export function Introduction({go,splash}:{go:Go;splash:boolean}) {
   </ScrollView>;
 }
 
+export function postedLabel(value?:string,now=Date.now()){
+  if(!value)return '';
+  const normalized=value.trim().replace(' ','T');
+  const date=new Date(/^\d{4}-\d{2}-\d{2}$/.test(normalized)?normalized:/(Z|[+-]\d{2}:?\d{2})$/i.test(normalized)?normalized:normalized+'Z');
+  if(!Number.isFinite(date.getTime()))return '';
+  const days=Math.max(0,Math.floor((now-date.getTime())/86400000));
+  return days===0?'Posted today':days===1?'Posted 1 day ago':days<30?'Posted '+days+' days ago':'Posted '+date.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+}
+export const softCardShadow={shadowColor:'#151515',shadowOpacity:0.07,shadowRadius:12,shadowOffset:{width:0,height:5},elevation:2} as const;
 export const s = StyleSheet.create({
   fill:{flex:1,backgroundColor:'white'},
   row:{flexDirection:'row',alignItems:'center',gap:10},
   link:{fontWeight:'700',color:'#151515',paddingVertical:12},
-  title:{fontWeight:'700',fontSize:23,lineHeight:29,color:'#151515',letterSpacing:-0.45},
-  section:{fontWeight:'700',fontSize:16,lineHeight:21,color:'#151515'},
-  muted:{color:'#737373',fontSize:14,lineHeight:20},
+  title:{fontWeight:'700',fontSize:21,lineHeight:27,color:'#151515',letterSpacing:-0.45},
+  section:{fontWeight:'700',fontSize:15,lineHeight:20,color:'#151515'},
+  muted:{color:'#737373',fontSize:12,lineHeight:17},
   button:{minHeight:36,paddingVertical:7,paddingHorizontal:10,borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center',backgroundColor:'white'},
-  card:{padding:15,gap:8,backgroundColor:'white',borderRadius:14},
+  card:{padding:13,gap:7,backgroundColor:'white',borderRadius:14,...softCardShadow},
   input:{minHeight:46,borderWidth:1,borderColor:'#adadad',borderRadius:0,paddingHorizontal:12,backgroundColor:'#fcfcfc',fontSize:16,color:'#151515'},
   nav:{borderColor:'#E4E6DF',borderTopWidth:1,flexDirection:'row',backgroundColor:'white'},
 });

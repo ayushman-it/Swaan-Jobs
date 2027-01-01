@@ -260,3 +260,11 @@ test('Tab spacing uses one inset and protects Android navigation',()=>{
 test('Smart search handles typos synonyms and exact public IDs',()=>{const {smartMatch}=modules['./search'];assert.equal(smartMatch('electrcian',['Electrical wiring']),true);assert.equal(smartMatch('programmer',['Software developer']),true);assert.equal(smartMatch('SWJ-AB12',['Unrelated'],['SWJ-AB12']),true);assert.equal(smartMatch('SWJ-AB13',['SWJ-AB13'],['SWJ-AB12']),false);});
 
 test('Map service icons, real radius projection and missing distance are handled',()=>{const {mapGlyph,mapRadiusPixels,mapDistanceLabel}=modules['./radarTools'];assert.equal(mapGlyph('electrician'),'bolt');assert.equal(mapGlyph('plumber'),'wrench');assert.equal(mapGlyph('driver'),'car');assert.equal(mapGlyph('delivery'),'truck');assert.equal(mapGlyph(undefined,'Software engineer'),'computer');assert.equal(mapGlyph('unknown'),'brief');assert.equal(mapDistanceLabel(null),'Distance not available');assert.equal(mapDistanceLabel(1.24),'1.2 km away');assert.equal(mapRadiusPixels(0,22,4194304),0);assert.ok(mapRadiusPixels(5,22,4194304)>mapRadiusPixels(1,22,4194304));});
+
+test('Posting age uses recorded dates and never invents a missing date',()=>{
+ const {postedLabel}=modules['./ui'];const now=Date.parse('2027-01-04T12:00:00Z');
+ assert.equal(postedLabel('2027-01-01 12:00:00',now),'Posted 3 days ago');
+ assert.equal(postedLabel('2027-01-03 12:00:00',now),'Posted 1 day ago');
+ assert.equal(postedLabel('2027-01-04 12:00:00',now),'Posted today');
+ assert.equal(postedLabel(undefined,now),'');assert.equal(postedLabel('invalid',now),'');
+});

@@ -8,7 +8,7 @@ import { AccessibilityInfo, Animated, Platform, Pressable, ScrollView, Text, Tex
 import { type ComponentRef, useState, useRef, useEffect } from 'react';
 import { jobs, ids, screens,demoCandidates } from './model';
 import { useSession } from './session';
-import { Button, s, type Go } from './ui';
+import { Button, s, postedLabel, type Go } from './ui';
 
 export const categories = ids.filter(id=>id.startsWith('explore-') && id!=='explore-categories');
 const icons = [
@@ -92,17 +92,16 @@ export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
   </View></>;
 }
 
-function postedLabel(value:string){const date=new Date(value.includes('T')?value:value.replace(' ','T')+'Z');if(!Number.isFinite(date.getTime()))return 'Posted '+value.slice(0,10);const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return days===0?'Posted today':days===1?'Posted 1d ago':days<30?'Posted '+days+'d ago':'Posted '+date.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});}
 export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle,created,action,actionLabel}:{
  title:string;company:string;city:string;pay?:string;tags:(string|undefined)[];open:()=>void;logo?:string|number;saved?:boolean;toggle?:()=>void;created?:string;action?:()=>void;actionLabel?:string;
 }){
  return <View style={{gap:6}}><View style={{flexDirection:'row',gap:8,alignItems:'flex-start'}}>
   <Pressable accessibilityRole="button" accessibilityLabel={'View job: '+title} onPress={open} style={{flex:1,flexDirection:'row',gap:12,alignItems:'flex-start'}}>
     <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>{logo?<Image source={typeof logo==='string'?{uri:logo}:logo} contentFit="contain" style={{width:36,height:36}}/>:<Portrait value="initials" name={company} size={42}/>}</View>
-    <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={{fontSize:16,lineHeight:21,fontWeight:'700',color:'#151515'}}>{title}</Text><Text numberOfLines={1} style={{fontSize:14,color:'#45483E'}}>{company}</Text>
-    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:5}}><Image source={{uri:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#62675C" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>')}} style={{width:15,height:15}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}</Text></View>
+    <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:'700',color:'#151515'}}>{title}</Text><Text numberOfLines={1} style={{fontSize:13,color:'#45483E'}}>{company}</Text>
+    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:5}}><Image source={{uri:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#62675C" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>')}} style={{width:15,height:15}}/><Text numberOfLines={2} style={{flex:1,fontSize:12,color:'#62675C'}}>{city}</Text></View>
     <Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{[pay,...tags.filter(Boolean).slice(0,2)].filter(Boolean).join(' · ')||'Salary not disclosed'}</Text>
-    {!!created&&<Text style={{fontSize:12,color:'#73766E',marginTop:3}}>{postedLabel(created)}</Text>}
+    {!!postedLabel(created)&&<Text style={{fontSize:11,color:'#73766E',marginTop:5}}>{postedLabel(created)}</Text>}
     </View>
   </Pressable>
   {toggle&&<Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave job':'Save job'} accessibilityState={{selected:saved}} onPress={toggle} hitSlop={5} style={{padding:5}}><Image source={{uri:mark(!!saved)}} style={{width:19,height:19}}/></Pressable>}
@@ -145,7 +144,7 @@ export function Spotlight({items,open,go}:{go:Go;items:{boostUntil?:number;id:nu
   const discover=[['Explore local jobs','Browse all roles','search'],['Offer your skills','Find people nearby','discover-skills'],['Build your profile','Get ready to apply','my-job-profiles'],['Explore the Job Map','See the map','radar']];
   return <View style={{gap:10}}>
     <Text style={s.section}>In the spotlight</Text>
-    {items.length>0?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,alignItems:'flex-start'}}>
+    {items.length>0?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,alignItems:'flex-start',paddingVertical:9,paddingHorizontal:3}}>
       {items.slice(0,6).map(item=><View key={'job-'+item.id} style={[s.card,{width:280,padding:13,alignSelf:'flex-start',flexShrink:0}]}>{!!item.boostUntil&&<Text style={{fontSize:11,fontWeight:'700',color:'#506017'}}>Boosted vacancy</Text>}<JobSummary title={item.title} company={item.company} city={item.city} pay={item.pay} tags={[]} logo={item.logo} created={item.created} open={()=>open(item.id)}/></View>)}
     </ScrollView>:<View style={{gap:8}}>{discover.slice(0,2).map(([title,detail,target])=><Pressable key={target} accessibilityRole="button" onPress={()=>go(target)} style={[s.card,s.row,{padding:13}]}><View style={{flex:1,gap:4}}><Text style={{fontSize:15,fontWeight:'700'}}>{title}</Text><Text style={{fontSize:12,color:'#62675C'}}>{detail}</Text></View><Text style={{fontSize:16}}>›</Text></Pressable>)}</View>}
   </View>;

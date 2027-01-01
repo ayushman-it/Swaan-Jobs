@@ -384,7 +384,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     save(p.following?'unfollow':'follow',p.following?'Unfollowed '+p.name:'Following '+p.name,0,{peer:p.id})}/>;
   const person=(p:Person)=><View key={p.id} style={[s.row,{padding:15,borderRadius:14,backgroundColor:'white'}]}>
     <Pressable accessibilityRole="button" onPress={()=>visit(p.id)} style={[s.row,{flex:1,minWidth:0}]}>
-      <Portrait name={p.name} value={p.avatar} size={44}/><View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'700',fontSize:16,lineHeight:21}}>{p.name}</Text><Text numberOfLines={1} style={s.muted}>{data.talent?.find(t=>t.owner===p.id)?.title||companies[p.id]?.name||'Member'}</Text></View>
+      <Portrait name={p.name} value={p.avatar} size={44}/><View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'700',fontSize:15,lineHeight:20}}>{p.name}</Text><Text numberOfLines={1} style={s.muted}>{data.talent?.find(t=>t.owner===p.id)?.title||companies[p.id]?.name||'Member'}</Text></View>
     </Pressable>
     {follow(p)}
   </View>;

@@ -6,7 +6,7 @@ import {Image} from 'expo-image';
 import {router} from 'expo-router';
 import {jobs} from './model';
 import {useSession} from './session';
-import {Button,s,type Go} from './ui';
+import {Button,s,postedLabel,type Go} from './ui';
 
 type Job={publicId?:string;title:string;city:string;detail:string;pay?:string;schedule?:string;experience?:string;skills?:string;created?:string;applicantCount?:number};
 type Props={job:Job;company:string;logo?:number|string;listing:string;following:boolean;saved:boolean;
@@ -35,9 +35,9 @@ export function JobDetail({job,company,logo,listing,following,saved,follow,save,
         <View style={{width:60,height:60,borderWidth:1,borderColor:'#E4E6DF',borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:'white',overflow:'hidden'}}>
           {logo?<Image source={typeof logo==='string'?{uri:logo}:logo} contentFit="contain" style={{width:48,height:48}}/>:<Text style={{fontSize:23,fontWeight:'800'}}>{company[0]?.toUpperCase()}</Text>}
         </View>
-        <Text accessibilityRole="header" style={{fontSize:23,lineHeight:29,fontWeight:'800',color:'#151515'}}>{job.title}</Text>
+        <Text accessibilityRole="header" style={{fontSize:21,lineHeight:27,fontWeight:'700',color:'#151515'}}>{job.title}</Text>
         <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{flex:1,fontSize:15,color:'#4C5048'}}>{company}</Text>{follow&&<Button label={following?'Following':'Follow'} onPress={follow}/>}</View>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={s.muted}>{job.applicantCount!==undefined?job.applicantCount+' applicants':job.city}</Text>{!!job.created&&<Text style={{fontSize:11,color:'#62675C'}}>Posted {job.created.slice(0,10)}</Text>}</View>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6}}><Text style={s.muted}>{job.applicantCount!==undefined?job.applicantCount+' applicants':job.city}</Text>{!!postedLabel(job.created)&&<Text style={{fontSize:11,color:'#62675C'}}>{postedLabel(job.created)}</Text>}</View>
         {!!job.publicId&&<Text selectable style={{fontSize:11,color:'#62675C'}}>{job.publicId}</Text>}
       </View>
       <View style={{flexDirection:'row',borderBottomWidth:1,borderColor:'#E4E6DF',paddingHorizontal:16,gap:22}}>

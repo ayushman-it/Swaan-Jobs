@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Image} from 'expo-image';
 import {Platform,Pressable,Share,Text,View} from 'react-native';
-import {Button,s} from './ui';
+import {Button,s,softCardShadow} from './ui';
 import {Panel} from './Motion';
 import {useSession} from './session';
 
@@ -177,7 +177,7 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
 }){
   const sample=id.startsWith('sample-');
   const recent=experience?.split('\n')[0].split('|').pop()?.trim();
-  return <View style={{backgroundColor:'white',padding:compact?13:15,gap:8,borderRadius:14}}>
+  return <View style={{backgroundColor:'white',padding:compact?12:13,gap:7,borderRadius:14,...softCardShadow}}>
     <Pressable accessibilityRole="button" accessibilityLabel={'View profile '+name} onPress={open} style={{flexDirection:'row',gap:12}}>
       <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',overflow:'hidden',backgroundColor:'#F5F6F1'}}>
         {photo?<Image source={photo} contentFit="cover" style={{width:44,height:44}}/>:
@@ -185,9 +185,9 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
           <Portrait name={name} value="initials" size={44}/>}
       </View>
       <View style={{flex:1,minWidth:0,gap:3}}>
-        <Text numberOfLines={2} style={{fontSize:16,lineHeight:21,fontWeight:'700',paddingRight:bookmark?30:0}}>{name.split(' · Sample')[0]}</Text>
-        <Text numberOfLines={2} style={{fontSize:14,lineHeight:19,color:'#45483E'}}>{role}</Text>
-        <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:compact?4:7}}><Image source={{uri:vector('<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>')}} style={{width:15,height:15,opacity:.65}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}{sample?' · Sample':''}</Text></View>{compact&&!!status&&<Text numberOfLines={1} style={{fontSize:12,color:'#506017'}}>{status}</Text>}
+        <Text numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:'700',paddingRight:bookmark?30:0}}>{name.split(' · Sample')[0]}</Text>
+        <Text numberOfLines={2} style={{fontSize:13,lineHeight:18,color:'#45483E'}}>{role}</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:compact?4:7}}><Image source={{uri:vector('<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>')}} style={{width:15,height:15,opacity:.65}}/><Text numberOfLines={2} style={{flex:1,fontSize:12,color:'#62675C'}}>{city}{sample?' · Sample':''}</Text></View>{compact&&!!status&&<Text numberOfLines={1} style={{fontSize:12,color:'#506017'}}>{status}</Text>}
         {!compact&&!!recent&&<Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{recent}</Text>}
       </View>
     </Pressable>
