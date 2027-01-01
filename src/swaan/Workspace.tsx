@@ -841,7 +841,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         </Pressable>
         <Button label="All members" onPress={()=>go('connections')}/>
       </View>
-      <CandidateHighlight toggle={(peer,saved)=>void save(saved?'unsave-person':'save-person',saved?'Profile removed':'Profile saved',0,{peer})} people={(data.talent||[]).filter(t=>t.available!==0&&t.looking!==0&&(t.featured||t.owner!==me)).sort((a,b)=>(Number(b.featured||0)-Number(a.featured||0))||(Number(b.boosted||0)-Number(a.boosted||0))||Number(b.city===demo.city)-Number(a.city===demo.city)).map(t=>({...t,name:name(t.owner),saved:people.find(p=>p.id===t.owner)?.saved,avatar:people.find(p=>p.id===t.owner)?.avatar}))} visit={visit} seeAll={()=>router.push({pathname:'/',params:{screen:'search',listing:'candidates'}})}/>
+      <CandidateHighlight people={(data.talent||[]).filter(t=>t.available!==0&&t.looking!==0&&(t.featured||t.owner!==me)).sort((a,b)=>(Number(b.featured||0)-Number(a.featured||0))||(Number(b.boosted||0)-Number(a.boosted||0))||Number(b.city===demo.city)-Number(a.city===demo.city)).map(t=>({...t,name:name(t.owner),saved:people.find(p=>p.id===t.owner)?.saved,avatar:people.find(p=>p.id===t.owner)?.avatar}))} visit={visit} seeAll={()=>router.push({pathname:'/',params:{screen:'search',listing:'candidates'}})}/>
       <Spotlight go={go} items={shown.slice(0,6).map(e=>({...e,company:employer(e),logo:e.individual?undefined:companies[e.owner]?.logo}))}
         open={open}/>
       <PlanTeaser open={()=>go('premium')}/>
