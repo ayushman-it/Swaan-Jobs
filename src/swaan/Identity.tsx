@@ -157,15 +157,16 @@ export function Career({profile,manage}:{profile:Talent;manage?:()=>void}){
     {sections.map(([label,body])=><CareerSection key={label} label={label} body={body||'No details added yet.'} experience={label==='Experience'}/>)}
   </View>;
 }
-export function ProfileActions({id,name,saved,save,download}:{id:string;name:string;saved:boolean;save:()=>void;download?:()=>void}){
+export function ProfileActions({id,name,description='',saved,save,download}:{id:string;name:string;description?:string;saved:boolean;save:()=>void;download?:()=>void}){
   const {notify}=useSession();
   const [copy,set]=useState('');
   async function share(){
     const url=(Platform.OS==='web'?location.origin:'https://swaanjobs.cuboidsoft.in')+'/?screen=candidate-public&listing='+encodeURIComponent(id);
+    const text=[name+' on Swaan Jobs',description].filter(Boolean).join('\n');
     try{
-      if(Platform.OS!=='web')await Share.share({message:name+' on Swaan Jobs '+url});
-      else if(navigator.share)await navigator.share({title:name+' on Swaan Jobs',url});
-      else{await navigator.clipboard.writeText(url);notify({message:'Profile link copied'});}
+      if(Platform.OS!=='web')await Share.share({message:text+'\n'+url});
+      else if(navigator.share)await navigator.share({title:name+' on Swaan Jobs',text,url});
+      else{await navigator.clipboard.writeText(text+'\n'+url);notify({message:'Profile link copied'});}
     }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))set(url);}
   }
   return <View style={{gap:6}}><View style={[s.row,{gap:8}]}><IconActions share={share} save={save} saved={saved}/>{download&&<View style={{flex:1}}><Button primary label="Download résumé" onPress={download}/></View>}</View>{!!copy&&<Text selectable>{copy}</Text>}</View>;
