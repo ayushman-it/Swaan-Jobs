@@ -63,14 +63,26 @@ export default function Times(){
  function publish(){if(!body.trim()||!tags.length)return;void mutate('create',{title,body,topics:tags,image:photo,video:video.trim()},()=>{setTitle('');setBody('');setPhoto('');setVideo('');setVideoField(false);setTags(['Career growth']);resetFeed();setPage('feed');notify({message:'Post published'});});}
  async function openComments(post:Post){if(!member){requireLogin(post.id);return;}setCurrent(post);setComments([]);setComment('');setPage('comments');setError('');try{const data=await request('&view=comments&id='+post.id);setComments(data.comments);}catch(e){setError(err(e));}}
  async function reloadComments(){if(current){const data=await request('&view=comments&id='+current.id);setComments(data.comments);}}
- const shareLink=(post:Post)=>'https://swaanjobs.cuboidsoft.in/times/'+((post.title||'Career update').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,72).replace(/-+$/g,'')||'post')+'-'+post.id;
+ const shareLink=(post:Post)=>'https://cuboidsoft.in/swaanjobs/times/'+((post.title||'Career update').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,72).replace(/-+$/g,'')||'post')+'-'+post.id;
  const shareText=(post:Post)=>(post.title||'Career update')+'\nBy '+post.name+' · Swaan Times\n\n'+post.body.slice(0,180)+(post.body.length>180?'…':'')+'\n\nRead on Swaan Times';
  async function share(post:Post,method:'native'|'copy'|'whatsapp'='native'){
   const link=shareLink(post),message=shareText(post);
   try{
-   if(method==='whatsapp'){await Linking.openURL('https://wa.me/?text='+encodeURIComponent(message+'\n'+link));}
-   else if(method==='copy'){if(Platform.OS==='web'&&navigator.clipboard){await navigator.clipboard.writeText(message+'\n'+link);notify({message:'Post link copied'});}else{setError('Copy this link: '+link);return;}}
-   else if(Platform.OS==='web'){if(navigator.share){let files:File[]=[];if(/^data:image\/(jpeg|png|webp);base64,/.test(post.image)){try{const [head,encoded]=post.image.split(',');const mime=head.slice(5,head.indexOf(';'));const raw=atob(encoded);const bytes=Uint8Array.from(raw,ch=>ch.charCodeAt(0));files=[new File([bytes],'swaan-times-'+post.id+'.'+(mime==='image/jpeg'?'jpg':mime.split('/')[1]),{type:mime})];}catch{}}const data={title:(post.title||'Career update')+' | Swaan Times',text:message,url:link};if(files.length&&navigator.canShare?.({...data,files}))await navigator.share({...data,files});else await navigator.share(data);}else if(navigator.clipboard){await navigator.clipboard.writeText(message+'\n'+link);notify({message:'Post copied with link'});}else{setError(link);return;}}
+   if(method==='copy'){if(Platform.OS==='web'&&navigator.clipboard){await navigator.clipboard.writeText(message+'\n'+link);notify({message:'Post link copied'});}else{setError('Copy this link: '+link);return;}}
+   else if(Platform.OS==='web'&&post.image){
+    if(!navigator.share||!navigator.canShare){setError('Image sharing is not supported in this browser. Use a supported mobile browser or copy the post link.');return;}
+    let file:File;
+    try{
+     const response=await fetch(post.image);if(!response.ok)throw Error('Image unavailable');
+     const blob=await response.blob();if(!blob.type.startsWith('image/'))throw Error('Invalid image');
+     const ext=blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1].split('+')[0];
+     file=new File([blob],'swaan-times-'+post.id+'.'+ext,{type:blob.type});
+    }catch{setError('Unable to prepare the post image. Please try again.');return;}
+    if(!navigator.canShare({files:[file]})){setError('This device cannot share the post image. Copy the post link instead.');return;}
+    await navigator.share({files:[file],title:(post.title||'Career update')+' | Swaan Times',text:message+'\n'+link});
+   }
+   else if(method==='whatsapp'){await Linking.openURL('https://wa.me/?text='+encodeURIComponent(message+'\n'+link));}
+   else if(Platform.OS==='web'){if(navigator.share){await navigator.share({title:(post.title||'Career update')+' | Swaan Times',text:message,url:link});}else if(navigator.clipboard){await navigator.clipboard.writeText(message+'\n'+link);notify({message:'Post copied with link'});}else{setError(link);return;}}
    else {const result=await Share.share({message:message+'\n'+link});if(result.action===Share.dismissedAction)return;}
    setSharePost(undefined);if(member)void mutate('share',{id:post.id});
   }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setError('Unable to share this post');}
