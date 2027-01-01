@@ -39,6 +39,8 @@ jobs:
           FTP_HOST=$(printf '%s' "$FTP_HOST" | sed 's|^ftps\?://||;s|/$||')
           lftp --env-password -u "$FTP_USER" -p 21 "ftp://$FTP_HOST" <<EOF
           set cmd:fail-exit yes
+          set net:timeout 30
+          set net:max-retries 2
           set ftp:ssl-force yes
           set ftp:ssl-protect-data yes
           cd "$FTP_DIR"
