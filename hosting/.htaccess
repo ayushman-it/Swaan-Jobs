@@ -4,6 +4,7 @@ RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=302,L]
 RewriteRule ^times/media/([1-9][0-9]{0,14})/?$ times-share.php?id=$1&image=1 [L]
 RewriteRule ^times/[a-z0-9-]+-([1-9][0-9]{0,14})/?$ times-share.php?id=$1 [L]
+RewriteRule ^times/?$ /swaanjobs/?screen=times [R=302,L,QSA]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(explore|times|website)/?$ index.html [L]
