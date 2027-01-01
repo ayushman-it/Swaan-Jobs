@@ -89,6 +89,6 @@ export function ProfileQuickActions({create,post,skills,companies,createLabel='C
   const actions=[['profile',createLabel,create],['vacancy','Post vacancy',post],['skills','Sell your skills',skills],['company','My company',companies]] as const;
   return <View style={{gap:10}}><Text style={s.section}>Quick actions</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{actions.map(([symbol,label,press],i)=><Pressable key={label} accessibilityRole="button" onPress={press}
-      style={{flexBasis:'46%',flexGrow:1,minHeight:62,justifyContent:'space-between',borderWidth:1,borderColor:i===0?'#D5F542':'#ddd',backgroundColor:i===0?'#D5F542':'white',padding:11}}><ActionIcon kind={symbol} inverse={false}/><Text style={{color:'#151515',fontSize:13,fontWeight:'700'}}>{label} ›</Text></Pressable>)}</View>
+      style={{flexBasis:'46%',flexGrow:1,minHeight:58,borderRadius:14,flexDirection:'row',alignItems:'center',gap:8,borderWidth:1,borderColor:i===0?'#D5F542':'#ddd',backgroundColor:i===0?'#D5F542':'white',padding:11}}><ActionIcon kind={symbol} inverse={false}/><Text style={{flex:1,minWidth:0,color:'#151515',fontSize:13,fontWeight:'700'}}>{label} ›</Text></Pressable>)}</View>
   </View>;
 }
