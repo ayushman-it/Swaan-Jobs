@@ -4,7 +4,8 @@ import {Image} from 'expo-image';
 import {router} from 'expo-router';
 import {Button,Logo,s} from './ui';
 import {api,useSession} from './session';
-import {PlanTeaser} from './Plans';
+import {PlanTeaser,PlanComparison} from './Plans';
+import {Panel} from './Motion';
 type Job={id:number;title:string;city:string;name:string;pay?:string;experience?:string;skills?:string;image?:string;detail?:string};
 type Company={id:string;title:string;city:string;image?:string;subtitle?:string;jobs:number};
 const categories=['IT & Software','Sales','Electrician','Driver','Remote','Healthcare','Teaching','Retail'];
@@ -15,6 +16,7 @@ export function DesktopPortal({initialSearch=false,companyMode=false}:{initialSe
  const [jobs,setJobs]=useState<Job[]>([]),[companies,setCompanies]=useState<Company[]>([]),[busy,setBusy]=useState(true),[error,setError]=useState('');
  const [draft,setDraft]=useState(''),[where,setWhere]=useState(''),[years,setYears]=useState('');
  const [limit,setLimit]=useState(18);
+ const [plans,setPlans]=useState(false);
  const go=(screen:string,listing?:string)=>router.push({pathname:'/',params:{screen,...(listing?{listing}:{})}});
  useEffect(()=>{let active=true;setBusy(true);fetch(api+'?public-directory=1',{credentials:'include',headers:{'X-Swaan-Preview':'1'}}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Unable to load jobs');if(active){setJobs(data.jobs||[]);setCompanies(data.companies||[]);setError('');}}).catch(e=>{if(active)setError(e.message||'Unable to load jobs');}).finally(()=>{if(active)setBusy(false)});return()=>{active=false}},[]);
  const search=(value=draft)=>{setQuery(value);setDraft(value);setCity(where);setExperience(years);setGroup('jobs');setResults(true);setLimit(18);};
@@ -41,8 +43,8 @@ export function DesktopPortal({initialSearch=false,companyMode=false}:{initialSe
  <View style={{flex:1,minWidth:0,gap:12}}><View style={{flexDirection:'row',gap:10}}><Button primary={group==='jobs'} label="Jobs" onPress={()=>setGroup('jobs')}/><Button primary={group==='companies'} label="Companies" onPress={()=>setGroup('companies')}/></View><Text style={s.title}>{group==='jobs'?visible.length+' jobs found':visibleCompanies.length+' companies found'}</Text>{group==='jobs'?visible.slice(0,limit).map(jobCard):<View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>{visibleCompanies.slice(0,limit).map(companyCard)}</View>}{!busy&&!(group==='jobs'?visible.length:visibleCompanies.length)&&<View style={card}><Text>No matching results. Try a different search.</Text></View>}{(group==='jobs'?visible.length:visibleCompanies.length)>limit&&<Button label="Load more" onPress={()=>setLimit(v=>v+18)}/>}</View></View>:<>
  {header('Explore top companies',()=>{setGroup('companies');setResults(true);})}<View style={{flexDirection:'row',flexWrap:'wrap',gap:14}}>{companies.slice(0,4).map(companyCard)}</View>{!busy&&!companies.length&&<Text style={s.muted}>Published companies will appear here.</Text>}
  {header('Latest job opportunities',()=>{setGroup('jobs');setResults(true);})}<View style={{flexDirection:'row',flexWrap:'wrap',gap:14}}>{jobs.slice(0,6).map(jobCard)}</View>{!busy&&!jobs.length&&<Text style={s.muted}>No published jobs available right now.</Text>}
- <View style={{flexDirection:'row',gap:16}}><Pressable accessibilityRole="link" onPress={()=>router.push('/times')} style={[card,{flex:1}]}><Text style={s.title}>Swaan Times</Text><Text style={s.muted}>Career updates and professional community.</Text><Text style={{fontWeight:'700'}}>Explore Times →</Text></Pressable><Pressable accessibilityRole="link" onPress={()=>router.push('/local-gigs')} style={[card,{flex:1}]}><Text style={s.title}>Swaan Local</Text><Text style={s.muted}>Discover local professionals and services.</Text><Text style={{fontWeight:'700'}}>Explore Local →</Text></Pressable></View><PlanTeaser open={()=>go('profile')}/>
+ <View style={{flexDirection:'row',gap:16}}><Pressable accessibilityRole="link" onPress={()=>router.push('/times')} style={[card,{flex:1}]}><Text style={s.title}>Swaan Times</Text><Text style={s.muted}>Career updates and professional community.</Text><Text style={{fontWeight:'700'}}>Explore Times →</Text></Pressable><Pressable accessibilityRole="link" onPress={()=>router.push('/local-gigs')} style={[card,{flex:1}]}><Text style={s.title}>Swaan Local</Text><Text style={s.muted}>Discover local professionals and services.</Text><Text style={{fontWeight:'700'}}>Explore Local →</Text></Pressable></View><PlanTeaser open={()=>setPlans(true)}/>
  </>}
  <View style={{borderTopWidth:1,borderColor:'#E4E6DF',paddingTop:20,flexDirection:'row',justifyContent:'space-between'}}><Logo size={120}/><Text style={s.muted}>Swaan Jobs · Find work. Hire talent.</Text></View>
- </View></ScrollView></View>;
+ </View></ScrollView><Panel open={plans} close={()=>setPlans(false)}><ScrollView contentContainerStyle={{padding:22,gap:14}}><View style={[s.row,{justifyContent:'space-between'}]}><Text style={s.title}>Swaan Plus & Pro</Text><Button label="Close" onPress={()=>setPlans(false)}/></View><PlanComparison/></ScrollView></Panel></View>;
 }
