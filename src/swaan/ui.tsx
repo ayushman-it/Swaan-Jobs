@@ -75,7 +75,7 @@ export const s = StyleSheet.create({
   section:{fontWeight:'700',fontSize:16,lineHeight:21,color:'#151515'},
   muted:{color:'#737373',fontSize:14,lineHeight:20},
   button:{minHeight:36,paddingVertical:7,paddingHorizontal:10,borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center',backgroundColor:'white'},
-  card:{padding:14,gap:6,backgroundColor:'white'},
+  card:{padding:15,gap:8,backgroundColor:'white',borderRadius:14},
   input:{minHeight:46,borderWidth:1,borderColor:'#adadad',borderRadius:0,paddingHorizontal:12,backgroundColor:'#fcfcfc',fontSize:16,color:'#151515'},
   nav:{borderColor:'#E4E6DF',borderTopWidth:1,flexDirection:'row',backgroundColor:'white'},
 });

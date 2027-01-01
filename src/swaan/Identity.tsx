@@ -123,7 +123,7 @@ export function Career({profile,manage}:{profile:Talent;manage?:()=>void}){
   const sections=tab==='Profile'?[['About',profile.detail],['Experience',profile.experience],['Skills',profile.skills],['Projects',profile.projects]]:
     tab==='Credentials'&&profile.achievements?[['Achievements',profile.achievements]]:[];
   return <View style={{gap:12}}>
-    <View style={[s.card,{borderWidth:1,borderColor:'#E0E8C5',borderRadius:10,backgroundColor:'#F3F7E3'}]}>
+    <View style={[s.card,{backgroundColor:'#F3F7E3'}]}>
       <Text style={{color:'#176349',fontWeight:'700',fontSize:12}}>● {profile.available===0?'Availability paused':profile.headline||'Open for work'}</Text>
       <Text style={s.title}>{profile.title}</Text>{profile.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{profile.publicId}</Text>}
       <Text style={s.muted}>{[profile.city,profile.available===0?'':profile.availability,profile.schedule].filter(Boolean).join(' · ')}</Text>
@@ -177,7 +177,7 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
 }){
   const sample=id.startsWith('sample-');
   const recent=experience?.split('\n')[0].split('|').pop()?.trim();
-  return <View style={{flex:1,backgroundColor:'white',padding:13,gap:8,borderWidth:1,borderColor:'#E4E6DF',borderRadius:10}}>
+  return <View style={{flex:1,backgroundColor:'white',padding:15,gap:9,borderRadius:14}}>
     <Pressable accessibilityRole="button" accessibilityLabel={'View profile '+name} onPress={open} style={{flexDirection:'row',gap:12}}>
       <View style={{width:48,height:48,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',overflow:'hidden',backgroundColor:'#F5F6F1'}}>
         {photo?<Image source={photo} contentFit="cover" style={{width:48,height:48}}/>:
@@ -185,8 +185,8 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
           <Portrait name={name} value="initials" size={48}/>}
       </View>
       <View style={{flex:1,minWidth:0,gap:4}}>
-        <Text numberOfLines={1} style={[s.section,{paddingRight:bookmark?30:0}]}>{name.split(' · Sample')[0]}</Text>
-        <Text numberOfLines={1} style={{fontSize:14,fontWeight:'600',color:'#151515'}}>{role}</Text>
+        <Text numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'700',paddingRight:bookmark?30:0}}>{name.split(' · Sample')[0]}</Text>
+        <Text numberOfLines={1} style={{fontSize:14,fontWeight:'500',color:'#45483E'}}>{role}</Text>
         <Text numberOfLines={1} style={{fontSize:12,color:'#737373'}}>{city}{sample?' · Sample':''}</Text>
         {!!recent&&<Text numberOfLines={1} style={{fontSize:12,color:'#555'}}>{recent}</Text>}
       </View>
