@@ -6,6 +6,7 @@ import { Screen } from '@/swaan/Screen';
 import { screens } from '@/swaan/model';
 import { hosted, useSession } from '@/swaan/session';
 import { PublicContent } from '@/swaan/PublicContent';
+import Times from './times';
 import { Loading } from '@/swaan/Motion';
 
 const subscribe=()=>()=>{};
@@ -14,6 +15,7 @@ export default function Index() {
   const {signedIn,loading}=useSession();
   const {width}=useWindowDimensions();
   const hydrated=useSyncExternalStore(subscribe,()=>true,()=>false);
+  if(screen==='times')return <Times/>;
   let id = Object.hasOwn(screens, screen) ? screen : 'home';
   if(['withdraw-application','withdrawn'].includes(screens[id].base))id='applications';
   const allowed=['applications','application-details','job','chat','candidate-public','company-public','expert-public','desktop-job','desktop-chat','times'];
