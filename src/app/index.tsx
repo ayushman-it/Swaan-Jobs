@@ -1,3 +1,6 @@
+import {Platform,useWindowDimensions} from 'react-native';
+import {useSyncExternalStore} from 'react';
+import {DesktopPortal} from '@/swaan/DesktopPortal';
 import { useLocalSearchParams } from 'expo-router';
 import { Screen } from '@/swaan/Screen';
 import { screens } from '@/swaan/model';
@@ -5,13 +8,17 @@ import { hosted, useSession } from '@/swaan/session';
 import { PublicContent } from '@/swaan/PublicContent';
 import { Loading } from '@/swaan/Motion';
 
+const subscribe=()=>()=>{};
 export default function Index() {
   const { screen = 'splash', listing, returnTo } = useLocalSearchParams<{ screen?: string; listing?: string;returnTo?:string }>();
   const {signedIn,loading}=useSession();
+  const {width}=useWindowDimensions();
+  const hydrated=useSyncExternalStore(subscribe,()=>true,()=>false);
   let id = Object.hasOwn(screens, screen) ? screen : 'home';
   if(['withdraw-application','withdrawn'].includes(screens[id].base))id='applications';
   const allowed=['applications','application-details','job','chat','candidate-public','company-public','expert-public','desktop-job','desktop-chat','times'];
   const pending=listing&&allowed.includes(id)?id:returnTo&&allowed.includes(returnTo)?returnTo:undefined;
+  if(hosted&&Platform.OS==='web'&&hydrated&&width>=900&&['splash','welcome','home','search','desktop-home','desktop-search','explore-all-jobs'].includes(id))return <DesktopPortal key={id+listing} initialSearch={['search','desktop-search','explore-all-jobs'].includes(id)} companyMode={listing==='companies'}/>;
   if(hosted && id!=='splash'){
     if(loading)return <Loading/>;
     if(/^(admin-|coupon-management|create-edit-coupon|coupon-details)/.test(id)||['mobile-directory','desktop-directory'].includes(id))id='home';
