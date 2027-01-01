@@ -1,0 +1,48 @@
+name: Android APK (test build)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-apk.yml'
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_SWAAN_ORIGIN: https://swaanjobs.cuboidsoft.in
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npx expo prebuild --platform android --clean --no-install
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build installable test APK with embedded JavaScript
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Verify APK exists and is signed
+        shell: bash
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)
+          test -n "$APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose "$APK"
+          mkdir -p apk-output
+          cp "$APK" apk-output/Swaan-Jobs-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Swaan-Jobs-Android-APK
+          path: apk-output/Swaan-Jobs-test.apk
+          if-no-files-found: error
+          retention-days: 14
