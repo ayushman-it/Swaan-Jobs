@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       EXPO_PUBLIC_SWAAN_ORIGIN: https://swaanjobs.cuboidsoft.in
@@ -24,13 +24,29 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Check preinstalled Android SDK
+      - name: Configure Android SDK
         shell: bash
         run: |
-          test -d "$ANDROID_HOME"
-          command -v sdkmanager
-          sdkmanager --version
-          sdkmanager --list_installed
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$MANAGER" ]; then
+            SDK="$RUNNER_TEMP/android-sdk"
+            mkdir -p "$SDK/cmdline-tools"
+            curl --fail --retry 3 -L https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+            mv "$RUNNER_TEMP/android-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$(dirname "$MANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+          "$MANAGER" --sdk_root="$SDK" --version
+          set +o pipefail
+          yes | "$MANAGER" --sdk_root="$SDK" --licenses
+          set -o pipefail
+          "$MANAGER" --sdk_root="$SDK" "platform-tools"
       - run: npm ci
       - run: npx expo prebuild --platform android --clean --no-install
       - uses: gradle/actions/setup-gradle@v4
