@@ -126,17 +126,23 @@ export const categoryName=(id:string)=>screens[id]?.name.split(' / ')[1]||'Other
 type SpotlightPerson=Talent&{name:string;avatar?:string;saved?:number};
 export function CandidateHighlight({people,visit,seeAll,toggle}:{people:SpotlightPerson[];visit:(id:string)=>void;seeAll:()=>void;toggle?:(id:string,saved:boolean)=>void}){
   const {demo,update,notify}=useSession();
+  const [width,setWidth]=useState(0);
+  const [page,setPage]=useState(0);
+  const pages=Array.from({length:Math.ceil(people.length/2)},(_,i)=>people.slice(i*2,i*2+2));
   if(!people.length)return null;
   return <View style={{gap:10,paddingVertical:6}}>
     <View style={s.row}><Text style={[s.section,{flex:1}]}>Talent in the spotlight</Text><Pressable accessibilityRole="button" onPress={seeAll}><Text style={{fontWeight:'600',fontSize:13}}>See all →</Text></Pressable></View>
-    <View style={{gap:12}}>
-      {people.slice(0,3).map(person=>{
+    <View onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={pages.length>1} onMomentumScrollEnd={e=>setPage(Math.round(e.nativeEvent.contentOffset.x/(width||1)))}>
+      {pages.map((group,index)=><View key={index} style={{gap:12,width:width||1}}>{group.map(person=>{
         const id=person.owner+(person.profileId?':'+person.profileId:'');
-        const key='saved-'+person.owner;
+        const key='saved-profile-'+id;
         const saved=toggle?!!person.saved:demo.statuses[key]==='yes';
-        const bookmark=()=>{if(toggle)return toggle(person.owner,saved);update({statuses:{...demo.statuses,[key]:saved?'no':'yes'}});notify({message:saved?'Profile removed':'Profile saved'});};
+        const bookmark=()=>{if(toggle)return toggle(id,saved);update({statuses:{...demo.statuses,[key]:saved?'no':'yes'}});notify({message:saved?'Profile removed':'Profile saved'});};
         return <TalentCard key={id} id={id} name={person.name} role={person.title} city={person.city} photo={person.avatar?.startsWith('data:')?person.avatar:undefined} compact status={person.available===0?'Availability paused':'Available for work'} saved={saved} bookmark={bookmark} open={()=>visit(id)}/>;
-      })}
+      })}</View>)}
+      </ScrollView>
+      {pages.length>1&&<View style={{flexDirection:"row",justifyContent:"center",gap:6,paddingTop:8}}>{pages.map((_,i)=><View key={i} style={{width:7,height:7,borderRadius:4,backgroundColor:i===page?"#829b20":"#ddd"}}/>)}</View>}
     </View>
   </View>;
 }
