@@ -39,6 +39,10 @@ require __DIR__.'/mail.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/google.php';
 resumeDevice();
+if(isset($_GET['public-directory'])){
+ require __DIR__.'/public-directory.php';
+ publicDirectory($method);
+}
 if(isset($_GET['public-share'])){
  require __DIR__.'/public-share.php';
  publicShareGet($method);
