@@ -8,7 +8,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: swaan-android-release
+  group: swaan-first-preview-publish
   cancel-in-progress: false
 jobs:
   publish:
