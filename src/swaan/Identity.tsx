@@ -171,29 +171,29 @@ export function ProfileActions({id,name,saved,save,download}:{id:string;name:str
   return <View style={{gap:6}}><View style={[s.row,{gap:8}]}><IconActions share={share} save={save} saved={saved}/>{download&&<View style={{flex:1}}><Button primary label="Download résumé" onPress={download}/></View>}</View>{!!copy&&<Text selectable>{copy}</Text>}</View>;
 }
 
-export function TalentCard({id,name,role,city,photo,status,skills,experience,open,bookmark,saved}:{
+export function TalentCard({id,name,role,city,photo,status,skills,experience,open,bookmark,saved,compact=false}:{
   id:string;name:string;role:string;city:string;photo?:string|number;status?:string;skills?:string;experience?:string;
-  open:()=>void;bookmark?:()=>void;saved?:boolean;
+  open:()=>void;bookmark?:()=>void;saved?:boolean;compact?:boolean;
 }){
   const sample=id.startsWith('sample-');
   const recent=experience?.split('\n')[0].split('|').pop()?.trim();
-  return <View style={{backgroundColor:'white',padding:15,gap:8,borderRadius:14}}>
+  return <View style={{backgroundColor:'white',padding:compact?13:15,gap:8,borderRadius:14}}>
     <Pressable accessibilityRole="button" accessibilityLabel={'View profile '+name} onPress={open} style={{flexDirection:'row',gap:12}}>
       <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',overflow:'hidden',backgroundColor:'#F5F6F1'}}>
-        {photo?<Image source={photo} contentFit="cover" style={{width:48,height:48}}/>:
+        {photo?<Image source={photo} contentFit="cover" style={{width:44,height:44}}/>:
           sample?<Image source={require('../../assets/swaan/f4540b6694c868ee.png')} contentFit="fill" style={{width:176,height:59,position:'absolute',left:id==='sample-developer'?-44:0}}/>:
           <Portrait name={name} value="initials" size={44}/>}
       </View>
       <View style={{flex:1,minWidth:0,gap:3}}>
         <Text numberOfLines={2} style={{fontSize:16,lineHeight:21,fontWeight:'700',paddingRight:bookmark?30:0}}>{name.split(' · Sample')[0]}</Text>
         <Text numberOfLines={2} style={{fontSize:14,lineHeight:19,color:'#45483E'}}>{role}</Text>
-        <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:9}}><Image source={{uri:vector('<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>')}} style={{width:15,height:15,opacity:.65}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}{sample?' · Sample':''}</Text></View>
-        {!!recent&&<Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{recent}</Text>}
+        <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:compact?4:7}}><Image source={{uri:vector('<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>')}} style={{width:15,height:15,opacity:.65}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}{sample?' · Sample':''}</Text></View>{compact&&!!status&&<Text numberOfLines={1} style={{fontSize:12,color:'#506017'}}>{status}</Text>}
+        {!compact&&!!recent&&<Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{recent}</Text>}
       </View>
     </Pressable>
-    <View style={{marginLeft:56,gap:6}}>{!!skills&&<Text numberOfLines={2} style={{fontSize:12,lineHeight:17,color:'#62675C'}}>{skills.split(/[,;\n]/).filter(Boolean).slice(0,3).map(v=>v.trim()).join(' · ')}</Text>}
+    {!compact&&(!!skills||!!status)&&<View style={{marginLeft:56,gap:6}}>{!!skills&&<Text numberOfLines={2} style={{fontSize:12,lineHeight:17,color:'#62675C'}}>{skills.split(/[,;\n]/).filter(Boolean).slice(0,3).map(v=>v.trim()).join(' · ')}</Text>}
       {!!status&&<Text numberOfLines={2} style={{fontSize:12,color:'#506017'}}>{status}</Text>}
-    </View>
+    </View>}
     {bookmark&&<Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave profile':'Save profile'} accessibilityState={{selected:saved}} onPress={bookmark} hitSlop={5}
       style={{position:'absolute',right:6,top:6,padding:7,backgroundColor:saved?'#D5F542':'white'}}>
       <Image source={{uri:mark(!!saved)}} style={{width:18,height:18}}/>

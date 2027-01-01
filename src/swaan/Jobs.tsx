@@ -93,20 +93,20 @@ export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
 }
 
 function postedLabel(value:string){const date=new Date(value.includes('T')?value:value.replace(' ','T')+'Z');if(!Number.isFinite(date.getTime()))return 'Posted '+value.slice(0,10);const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return days===0?'Posted today':days===1?'Posted 1d ago':days<30?'Posted '+days+'d ago':'Posted '+date.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});}
-export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle,created}:{
- title:string;company:string;city:string;pay?:string;tags:(string|undefined)[];open:()=>void;logo?:string|number;saved?:boolean;toggle?:()=>void;created?:string;
+export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle,created,action,actionLabel}:{
+ title:string;company:string;city:string;pay?:string;tags:(string|undefined)[];open:()=>void;logo?:string|number;saved?:boolean;toggle?:()=>void;created?:string;action?:()=>void;actionLabel?:string;
 }){
- return <View style={{flexDirection:'row',gap:10,alignItems:'flex-start'}}>
+ return <View style={{gap:6}}><View style={{flexDirection:'row',gap:8,alignItems:'flex-start'}}>
   <Pressable accessibilityRole="button" accessibilityLabel={'View job: '+title} onPress={open} style={{flex:1,flexDirection:'row',gap:12,alignItems:'flex-start'}}>
     <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>{logo?<Image source={typeof logo==='string'?{uri:logo}:logo} contentFit="contain" style={{width:36,height:36}}/>:<Portrait value="initials" name={company} size={42}/>}</View>
     <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={{fontSize:16,lineHeight:21,fontWeight:'700',color:'#151515'}}>{title}</Text><Text numberOfLines={1} style={{fontSize:14,color:'#45483E'}}>{company}</Text>
-    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:9}}><Image source={{uri:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#62675C" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>')}} style={{width:15,height:15}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}</Text></View>
+    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:5}}><Image source={{uri:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#62675C" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>')}} style={{width:15,height:15}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}</Text></View>
     <Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{[pay,...tags.filter(Boolean).slice(0,2)].filter(Boolean).join(' · ')||'Salary not disclosed'}</Text>
-    {!!created&&<Text style={{fontSize:12,color:'#73766E',marginTop:8}}>{postedLabel(created)}</Text>}
+    {!!created&&<Text style={{fontSize:12,color:'#73766E',marginTop:3}}>{postedLabel(created)}</Text>}
     </View>
   </Pressable>
   {toggle&&<Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave job':'Save job'} accessibilityState={{selected:saved}} onPress={toggle} hitSlop={5} style={{padding:5}}><Image source={{uri:mark(!!saved)}} style={{width:19,height:19}}/></Pressable>}
- </View>;
+ </View>{!!action&&!!actionLabel&&<Pressable accessibilityRole="button" onPress={action} hitSlop={5} style={{alignSelf:'flex-start',marginLeft:56,minHeight:28,justifyContent:'center'}}><Text style={{fontSize:12,fontWeight:'700',color:'#506017'}}>{actionLabel} →</Text></Pressable>}</View>;
 }
 
 export function TimesEntry(){return <Pressable accessibilityRole="button" accessibilityLabel="Swaan Times" onPress={()=>router.push('/times')} style={{backgroundColor:'#151515',borderRadius:10,padding:13,flexDirection:'row',alignItems:'center',gap:9}}><View style={{width:37,height:37,backgroundColor:'#D5F542',borderRadius:8,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:21,fontWeight:'800'}}>T</Text></View><View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'800',color:'white'}}>Swaan <Text style={{color:'#D5F542'}}>Times</Text></Text><Text style={{fontSize:11,color:'#E4E6DF'}}>Career tips · Hiring updates · Creator posts</Text></View><Text style={{fontSize:20,color:'#D5F542'}}>→</Text></Pressable>;}
@@ -131,41 +131,23 @@ export function CandidateHighlight({people,visit,seeAll,toggle}:{people:Spotligh
   return <View style={{gap:10,paddingVertical:6}}>
     <View style={s.row}><Text style={[s.section,{flex:1}]}>Talent in the spotlight</Text><Pressable accessibilityRole="button" onPress={seeAll}><Text style={{fontWeight:'600',fontSize:13}}>See all →</Text></Pressable></View>
     <View style={{gap:12}}>
-      {people.slice(0,4).map(person=>{
+      {people.slice(0,3).map(person=>{
         const id=person.owner+(person.profileId?':'+person.profileId:'');
         const key='saved-'+person.owner;
         const saved=toggle?!!person.saved:demo.statuses[key]==='yes';
         const bookmark=()=>{if(toggle)return toggle(person.owner,saved);update({statuses:{...demo.statuses,[key]:saved?'no':'yes'}});notify({message:saved?'Profile removed':'Profile saved'});};
-        return <TalentCard key={id} id={id} name={person.name} role={person.title} city={person.city} photo={person.avatar?.startsWith('data:')?person.avatar:undefined} experience={person.experience} skills={person.skills} status={person.available===0?'Availability paused':person.headline||person.availability||'Available for work'} saved={saved} bookmark={bookmark} open={()=>visit(id)}/>;
+        return <TalentCard key={id} id={id} name={person.name} role={person.title} city={person.city} photo={person.avatar?.startsWith('data:')?person.avatar:undefined} compact status={person.available===0?'Availability paused':'Available for work'} saved={saved} bookmark={bookmark} open={()=>visit(id)}/>;
       })}
     </View>
   </View>;
 }
-export function Spotlight({items,open,go}:{go:Go;items:{boostUntil?:number;id:number;title:string;company:string;city:string;pay?:string;logo?:string}[];open:(id:number)=>void}){
-  const roles=items.slice(0,6).map(item=><View key={'job-'+item.id} style={[s.card,{width:280,padding:15}]}>{!!item.boostUntil&&<Text style={{fontSize:11,fontWeight:'700',color:'#506017'}}>Boosted vacancy</Text>}<JobSummary title={item.title} company={item.company} city={item.city} pay={item.pay} tags={[]} logo={item.logo} open={()=>open(item.id)}/></View>);
-  const discover=[
-    ['Explore local jobs','Browse all roles','search'],
-    ['Offer your skills','Find people nearby','discover-skills'],
-    ['Build your profile','Get ready to apply','my-job-profiles'],
-    ['Explore the Job Map','See the map','radar'],
-  ].slice(0,Math.max(0,4-items.length));
-  return <View style={{gap:12}}>
+export function Spotlight({items,open,go}:{go:Go;items:{boostUntil?:number;id:number;title:string;company:string;city:string;pay?:string;logo?:string;created?:string}[];open:(id:number)=>void}){
+  const discover=[['Explore local jobs','Browse all roles','search'],['Offer your skills','Find people nearby','discover-skills'],['Build your profile','Get ready to apply','my-job-profiles'],['Explore the Job Map','See the map','radar']];
+  return <View style={{gap:10}}>
     <Text style={s.section}>In the spotlight</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12}}>
-      {roles}
-      {discover.map(([title,detail,target],i)=><Pressable key={target} accessibilityRole="button" onPress={()=>go(target)}
-        style={{width:169,backgroundColor:'white',borderRadius:14}}>
-        <View style={{height:116,overflow:'hidden'}}>
-          <Image contentFit="fill" style={{width:668,height:223,left:-167*[0,2,3,1][i]}} source={require('../../assets/swaan/f4540b6694c868ee.png')}/>
-        </View>
-        <View style={{padding:10,gap:5,flex:1}}>
-          <Text numberOfLines={2} style={{fontSize:13,lineHeight:16,minHeight:32,fontWeight:'700'}}>{title}</Text>
-          <Text numberOfLines={1} style={{fontSize:11,color:'#555'}}>SWAAN JOBS</Text>
-          <Text numberOfLines={1} style={{fontSize:12}}>{detail}</Text>
-          <Text style={{backgroundColor:'#D5F542',color:'#151515',padding:8,marginTop:'auto',textAlign:'center'}}>Explore →</Text>
-        </View>
-      </Pressable>)}
-    </ScrollView>
+    {items.length>0?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,alignItems:'flex-start'}}>
+      {items.slice(0,6).map(item=><View key={'job-'+item.id} style={[s.card,{width:280,padding:13,alignSelf:'flex-start',flexShrink:0}]}>{!!item.boostUntil&&<Text style={{fontSize:11,fontWeight:'700',color:'#506017'}}>Boosted vacancy</Text>}<JobSummary title={item.title} company={item.company} city={item.city} pay={item.pay} tags={[]} logo={item.logo} created={item.created} open={()=>open(item.id)}/></View>)}
+    </ScrollView>:<View style={{gap:8}}>{discover.slice(0,2).map(([title,detail,target])=><Pressable key={target} accessibilityRole="button" onPress={()=>go(target)} style={[s.card,s.row,{padding:13}]}><View style={{flex:1,gap:4}}><Text style={{fontSize:15,fontWeight:'700'}}>{title}</Text><Text style={{fontSize:12,color:'#62675C'}}>{detail}</Text></View><Text style={{fontSize:16}}>›</Text></Pressable>)}</View>}
   </View>;
 }
 export function Jobs({id,go}:{id:string;go:Go}) {
@@ -196,8 +178,8 @@ export function Jobs({id,go}:{id:string;go:Go}) {
       <CategoryGrid go={go}/><TimesEntry/>
       <CandidateHighlight people={[...demoCandidates].sort((a,b)=>Number(b.city===demo.city)-Number(a.city===demo.city))} visit={id=>router.push({pathname:'/',params:{screen:'candidate-public',listing:id}})} seeAll={()=>router.push({pathname:'/',params:{screen:'search',listing:'candidates'}})}/>
       <View><Text style={s.section}>In the spotlight</Text><Text style={s.muted}>Sponsored jobs · Swipe to explore</Text></View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12}}>
-        {[4,1,2,3].map(index=><View key={index} style={[s.card,{width:280,padding:15}]}><Text style={{fontSize:10,color:'#62675C'}}>SPONSORED · SAMPLE</Text><JobSummary title={jobs[index].role} company={jobs[index].company} city={jobs[index].city} pay={jobs[index].pay} tags={[]} logo={jobs[index].logo} open={()=>open(index)}/></View>)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10,alignItems:'flex-start'}}>
+        {[4,1,2,3].map(index=><View key={index} style={[s.card,{width:280,padding:13,alignSelf:'flex-start',flexShrink:0}]}><Text style={{fontSize:10,color:'#62675C'}}>SPONSORED · SAMPLE</Text><JobSummary title={jobs[index].role} company={jobs[index].company} city={jobs[index].city} pay={jobs[index].pay} tags={[]} logo={jobs[index].logo} open={()=>open(index)}/></View>)}
       </ScrollView>
       <PlanTeaser open={()=>go('premium')}/>
       <View style={[s.row,{justifyContent:'space-between'}]}><Text style={s.section}>Recommended for you</Text><Text accessibilityRole="link" style={s.link} onPress={()=>go('search')}>See all →</Text></View>

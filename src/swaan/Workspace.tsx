@@ -867,8 +867,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         {!!e.boostUntil&&<Text style={{alignSelf:'flex-start',fontSize:12,fontWeight:'700',backgroundColor:'#D5F542',padding:5}}>↗ Boosted vacancy</Text>}
         <JobSummary title={e.title} company={employer(e)} city={e.city} pay={e.pay} created={e.created}
           logo={e.individual?undefined:companies[e.owner]?.logo} tags={[e.schedule,e.category?categoryName(e.category):'',e.experience]}
-          open={()=>open(e.id)} saved={!!e.saved} toggle={()=>void save(e.saved?'unsave':'save',e.saved?'Removed from saved jobs':'Job saved',e.id)}/>
-        {(e.owner===me||!!e.applied)&&<Button label={e.owner===me?'View applications':'Track application'} onPress={()=>e.owner===me?manage(e.id):track(e.id)}/>}
+          open={()=>open(e.id)} saved={!!e.saved} toggle={()=>void save(e.saved?'unsave':'save',e.saved?'Removed from saved jobs':'Job saved',e.id)} action={e.owner===me||e.applied?()=>e.owner===me?manage(e.id):track(e.id):undefined} actionLabel={e.owner===me?'View applications':'Track application'}/>
       </View>:<View key={e.id} style={[s.card,{gap:10}]}>
         {personal&&base!=='resume-manager'&&web&&!!e.photo&&<Photo id={e.id} version={version}/>}
         <View style={s.row}>

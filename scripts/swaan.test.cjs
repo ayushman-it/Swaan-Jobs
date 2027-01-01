@@ -156,6 +156,8 @@ test('Job spotlight keeps vacancy order without repeating talent cards',()=>{
   assert.equal((html.match(/View job/g)||[]).length,2);
   assert.doesNotMatch(html,/Demo candidate|View profile|Baker/);
   assert.ok(html.includes('Cook')&&html.indexOf('Cook')<html.indexOf('Designer'));
+  assert.doesNotMatch(html,/Explore local jobs|Offer your skills/);
+  assert.match(html,/align-items:flex-start/);
 });
 
 test('Skill match reflects only listed skills and handles missing requirements',()=>{
