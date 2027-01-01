@@ -424,16 +424,16 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     const org=route==='company-public'?companies[p.id]:undefined;
     const career=data.talent?.find(t=>t.owner===p.id&&(!profileId||String(t.profileId)===profileId));
     if(route==='company-public'&&!org)return <EmptyState kind="work" title="Company unavailable" detail="Explore other openings." label="Find jobs" action={()=>go('search')}/>;
-    if(!org)return <View style={[s.fill,{backgroundColor:'white'}]}><ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:14}}>
+    if(!org)return <View style={s.fill}><ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:14}}>
       {status}
-      <View style={s.row}>
+      <View style={[s.card,{flexDirection:'row',alignItems:'center',gap:12}]}>
         <View style={{borderRadius:10,overflow:'hidden',borderWidth:1,borderColor:'#E4E6DF'}}><Portrait name={p.name} value={p.avatar} size={60}/></View>
         <View style={{flex:1,gap:5}}><Text style={s.title}>{p.name}</Text>{!!p.publicEmail&&<Text accessibilityRole="link" style={s.link} onPress={()=>Linking.openURL('mailto:'+p.publicEmail)}>{p.publicEmail}</Text>}
           {!!career?.premium&&<Text style={{alignSelf:'flex-start',fontSize:12,fontWeight:'700',color:'#151515',backgroundColor:'#D5F542',paddingHorizontal:9,paddingVertical:4}}>✦ Swaan Premium</Text>}
           {!!p.follower&&<Text style={s.muted}>Follows you</Text>}
         </View>
       </View>
-      <View style={[s.row,{backgroundColor:'#F3F7E3',padding:12,borderWidth:1,borderColor:'#E0E8C5',borderRadius:10}]}>{[[p.followerCount||0,'Followers'],[p.followingCount||0,'Following']].map(([count,label])=><View key={label} style={{flex:1,alignItems:'center',gap:3}}><Text style={s.section}>{count}</Text><Text style={s.muted}>{label}</Text></View>)}{p.id!==me&&!!p.following&&!!p.follower&&<Text style={{fontWeight:'600',fontSize:12}}>Connected</Text>}</View>
+      <View style={[s.row,{backgroundColor:'#F3F7E3',padding:12,borderWidth:1,borderColor:'#E0E8C5',borderRadius:14}]}>{[[p.followerCount||0,'Followers'],[p.followingCount||0,'Following']].map(([count,label])=><View key={label} style={{flex:1,alignItems:'center',gap:3}}><Text style={s.section}>{count}</Text><Text style={s.muted}>{label}</Text></View>)}{p.id!==me&&!!p.following&&!!p.follower&&<Text style={{fontWeight:'600',fontSize:12}}>Connected</Text>}</View>
       {p.id===me?link('Manage job profiles','my-job-profiles'):<>
         <View style={[s.row,{flexWrap:'wrap'}]}>{follow(p)}<Button label="Personal message" onPress={()=>select(p.id)}/>
           {!!company&&!!career&&<Button primary label={'Message as '+company.name} onPress={()=>setRecruitFor(p.id)}/>}
@@ -854,7 +854,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       </View>}
       </>}
       {product&&<Button label={allProducts?'My products':'Browse all products'} onPress={()=>browseProducts(v=>!v)}/>}
-      {base==='search'&&<><View style={s.row}>{link('Saved jobs','saved-jobs')}{link('Applied jobs','applications')}</View><View style={[s.row,{flexWrap:'wrap',gap:6}]}>{[...cities].map(city=><Pressable key={city} accessibilityRole="tab" accessibilityState={{selected:demo.city===city}} onPress={()=>update({city})} style={{borderWidth:1,borderColor:'#E4E6DF',paddingVertical:7,paddingHorizontal:10,backgroundColor:demo.city===city?'#D5F542':'white'}}><Text style={{fontSize:12,color:'#151515'}}>{city}</Text></Pressable>)}</View></>}
+      {base==='search'&&<><View style={s.row}>{link('Saved jobs','saved-jobs')}{link('Applied jobs','applications')}</View><View style={[s.row,{flexWrap:'wrap',gap:6}]}>{[...cities].map(city=><Pressable key={city} accessibilityRole="tab" accessibilityState={{selected:demo.city===city}} onPress={()=>update({city})} style={{borderWidth:1,borderColor:'#E4E6DF',paddingVertical:7,paddingHorizontal:10,borderRadius:10,backgroundColor:demo.city===city?'#D5F542':'white'}}><Text style={{fontSize:12,color:'#151515'}}>{city}</Text></Pressable>)}</View></>}
       {!personal&&!home&&<TextInput style={s.input} accessibilityLabel="Search" placeholder="Search by title, city or name" value={search} onChangeText={filter}/>}
       {home&&!shown.length&&<Text style={s.muted}>Try another city in the location menu.</Text>}
       {!!category&&!shown.length&&<EmptyState kind="work" title={'No '+categoryName(category)+' jobs found'} detail={'No matching openings in '+demo.city+' or remote right now.'} label={search?'Clear search':'Browse all jobs'} action={()=>search?filter(''):go('search')}/>}
