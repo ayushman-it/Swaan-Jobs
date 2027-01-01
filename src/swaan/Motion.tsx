@@ -25,7 +25,7 @@ const timing=(value:Animated.Value,toValue:number,duration:number)=>Animated.tim
 });
 
 // Keep the track in place and animate only compositor-friendly properties.
-export function SwitchTrack({checked}:{checked:boolean}){
+export function SwitchTrack({checked,rounded=false}:{checked:boolean;rounded?:boolean}){
   const progress=useRef(new Animated.Value(checked?1:0)).current;
   const reduced=useReduced();
   useEffect(()=>{
@@ -35,10 +35,10 @@ export function SwitchTrack({checked}:{checked:boolean}){
     animation.start();
     return ()=>animation.stop();
   },[checked,progress,reduced]);
-  return <View pointerEvents="none" style={{width:42,height:24,backgroundColor:'#D6D9D1'}}>
-    <Animated.View style={[StyleSheet.absoluteFill,{opacity:progress,backgroundColor:'#151515'}]}/>
-    <Animated.View style={{margin:3,width:18,height:18,backgroundColor:'white',transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[0,18]})}]}}>
-      <Animated.View style={[StyleSheet.absoluteFill,{opacity:progress,backgroundColor:'#D5F542'}]}/>
+  return <View pointerEvents="none" style={{width:42,height:24,borderRadius:rounded?12:0,overflow:'hidden',backgroundColor:'#D6D9D1'}}>
+    <Animated.View style={[StyleSheet.absoluteFill,{opacity:progress,backgroundColor:rounded?'#D5F542':'#151515'}]}/>
+    <Animated.View style={{margin:3,width:18,height:18,borderRadius:rounded?9:0,overflow:'hidden',backgroundColor:'white',transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[0,18]})}]}}>
+      <Animated.View style={[StyleSheet.absoluteFill,{opacity:progress,backgroundColor:rounded?'#151515':'#D5F542'}]}/>
     </Animated.View>
   </View>;
 }
