@@ -39,6 +39,10 @@ require __DIR__.'/mail.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/google.php';
 resumeDevice();
+if(isset($_GET['public-share'])){
+ require __DIR__.'/public-share.php';
+ publicShareGet($method);
+}
 if(isset($_GET['assistant'])){
  $uid=$_SESSION['user']??'';
  if(!$uid||$uid==='demo') respond(401,['error'=>'Sign in first']);
