@@ -97,7 +97,7 @@ export function JobSummary({title,company,city,pay,tags,open,logo,saved,toggle,c
  title:string;company:string;city:string;pay?:string;tags:(string|undefined)[];open:()=>void;logo?:string|number;saved?:boolean;toggle?:()=>void;created?:string;
 }){
  return <View style={{flexDirection:'row',gap:10,alignItems:'flex-start'}}>
-  <Pressable accessibilityRole="button" onPress={open} style={{flex:1,flexDirection:'row',gap:12,alignItems:'flex-start'}}>
+  <Pressable accessibilityRole="button" accessibilityLabel={'View job: '+title} onPress={open} style={{flex:1,flexDirection:'row',gap:12,alignItems:'flex-start'}}>
     <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',alignItems:'center',justifyContent:'center',overflow:'hidden'}}>{logo?<Image source={typeof logo==='string'?{uri:logo}:logo} contentFit="contain" style={{width:36,height:36}}/>:<Portrait value="initials" name={company} size={42}/>}</View>
     <View style={{flex:1,minWidth:0,gap:3}}><Text numberOfLines={2} style={{fontSize:16,lineHeight:21,fontWeight:'700',color:'#151515'}}>{title}</Text><Text numberOfLines={1} style={{fontSize:14,color:'#45483E'}}>{company}</Text>
     <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:9}}><Image source={{uri:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#62675C" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>')}} style={{width:15,height:15}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}</Text></View>
