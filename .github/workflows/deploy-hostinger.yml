@@ -69,6 +69,8 @@ jobs:
           npx expo export --platform web --max-workers 2 --output-dir "$target"
           cp -r hosting/api "$target/api"
           cp hosting/.htaccess "$target/.htaccess"
+          cp hosting/times-share.php "$target/times-share.php"
+          test -f "$target/times-share.php"
           test -f "$target/website/cities/bilaspur/index.html"
           test -f "$target/website/categories/driver/index.html"
           test -f "$target/sitemap.xml"
