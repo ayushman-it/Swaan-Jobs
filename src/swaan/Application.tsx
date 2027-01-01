@@ -128,7 +128,7 @@ export function Tracking({premium,phone,jobs,history=[],selectedJob,company,logo
           <Text style={{fontSize:20,fontWeight:'700'}}>{count}</Text><Text style={{fontSize:12,color:'#666'}}>{label}</Text>
         </View>)}
       </View>
-      <View style={{flexDirection:'row',gap:8}}>{['All','Active','Closed'].map(f=><Pressable accessibilityRole="tab" accessibilityState={{selected:filter===f}} key={f} onPress={()=>{set(f);expand(0);}} style={{paddingVertical:7,paddingHorizontal:13,borderWidth:1,borderColor:filter===f?'#D5F542':'#ddd',backgroundColor:filter===f?'#D5F542':'white'}}><Text style={{fontSize:13,fontWeight:'600',color:'#151515'}}>{f}</Text></Pressable>)}</View>
+      <View style={{flexDirection:'row',gap:8}}>{['All','Active','Closed'].map(f=><Pressable accessibilityRole="tab" accessibilityState={{selected:filter===f}} key={f} onPress={()=>{set(f);expand(0);}} style={{paddingVertical:7,paddingHorizontal:13,borderRadius:10,borderWidth:1,borderColor:filter===f?'#D5F542':'#ddd',backgroundColor:filter===f?'#D5F542':'white'}}><Text style={{fontSize:13,fontWeight:'600',color:'#151515'}}>{f}</Text></Pressable>)}</View>
     </View>
       {status}
       {!visible.length&&<EmptyState kind="work" title="No applications here" detail="Jobs you apply to will appear here with their latest status." label="Browse jobs" action={go}/>}

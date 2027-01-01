@@ -302,7 +302,7 @@ export function Setting({icon,title,hint,checked,tag,action,confirm,disabled=fal
     {asking&&<View style={{padding:12,backgroundColor:'#F5F6F1',gap:10}}>
       <Text accessibilityRole="alert" style={{lineHeight:20}}>{confirm}</Text>
       <View style={[s.row,{justifyContent:'flex-end',flexWrap:'wrap'}]}><Button label="Cancel" onPress={()=>ask(false)}/>
-        <Pressable accessibilityRole="button" disabled={disabled} style={{padding:11,backgroundColor:color}} onPress={()=>{ask(false);action?.()}}><Text style={{color:'white',fontWeight:'600'}}>Confirm</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={disabled} style={{padding:11,borderRadius:10,backgroundColor:color}} onPress={()=>{ask(false);action?.()}}><Text style={{color:'white',fontWeight:'600'}}>Confirm</Text></Pressable>
       </View>
     </View>}
   </View>

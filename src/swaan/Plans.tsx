@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {Image} from 'expo-image';
 import {api,useSession} from './session';
 import {Pressable,Text,TextInput,View} from 'react-native';
 
@@ -23,9 +24,11 @@ const rules=[
   ['Cancellation','Cancel renewal anytime. Benefits continue through the end of the paid term.'],
   ['Discounts and regions','Eligible coupons and promotions can reduce the price. International prices depend on region and supported currency.'],
 ];
+const premiumArtwork='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><defs><linearGradient id="base" x2="1" y2="1"><stop stop-color="#101210"/><stop offset="1" stop-color="#22291a"/></linearGradient><radialGradient id="halo"><stop stop-color="#a9c842" stop-opacity=".28"/><stop offset="1" stop-color="#a9c842" stop-opacity="0"/></radialGradient><linearGradient id="fade"><stop stop-color="#151515"/><stop offset=".65" stop-color="#151515" stop-opacity=".85"/><stop offset="1" stop-color="#151515" stop-opacity=".25"/></linearGradient></defs><path fill="url(#base)" d="M0 0h640v320H0z"/><circle cx="560" cy="90" r="220" fill="url(#halo)"/><g fill="none" stroke="#d5f542" stroke-opacity=".23" stroke-width="1.4"><circle cx="555" cy="95" r="76"/><circle cx="555" cy="95" r="98"/><circle cx="555" cy="95" r="121"/><path d="M400 280l63-82 40 26 88-116m-38 0h38v38"/></g><g fill="#c4e34e" fill-opacity=".12"><rect x="440" y="235" width="25" height="85" rx="5"/><rect x="480" y="207" width="25" height="113" rx="5"/><rect x="520" y="174" width="25" height="146" rx="5"/><rect x="560" y="137" width="25" height="183" rx="5"/></g><path fill="url(#fade)" d="M0 0h640v320H0z"/></svg>');
 export function PlanTeaser({open,compact=false}:{open:()=>void;compact?:boolean}){
   return <Pressable accessibilityRole="button" accessibilityLabel="Compare Swaan Plus and Pro" onPress={open}
-    style={({pressed})=>({backgroundColor:ink,padding:compact?12:16,gap:compact?6:10,opacity:pressed ? 0.82 : 1})}>
+    style={({pressed})=>({backgroundColor:ink,borderRadius:14,overflow:'hidden',padding:compact?12:16,gap:compact?6:10,opacity:pressed ? 0.82 : 1})}>
+    <Image accessible={false} source={{uri:premiumArtwork}} contentFit="cover" style={{position:'absolute',top:0,right:0,bottom:0,left:0}}/>
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       <Text style={{color:lime,fontSize:compact?15:18,fontWeight:'700',flex:1}}>Swaan Plus & Pro</Text>
       <Text style={{color:lime,fontSize:18}}>↗</Text>
@@ -34,7 +37,7 @@ export function PlanTeaser({open,compact=false}:{open:()=>void;compact?:boolean}
     <Text style={{fontSize:13,lineHeight:19,color:'#E4E6DF'}}>{compact?'Compare plans · From ₹149/month':'One plan for Jobs, Hiring and Skills. Boost your visibility and reach more people.'}</Text>
     {!compact&&<View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:10}}>
       <Text style={{color:'white',fontSize:13}}>From ₹149/month</Text>
-      <Text style={{backgroundColor:lime,color:ink,paddingHorizontal:12,paddingVertical:9,fontWeight:'700',fontSize:13}}>Compare plans →</Text>
+      <Text style={{backgroundColor:lime,borderRadius:10,color:ink,paddingHorizontal:12,paddingVertical:9,fontWeight:'700',fontSize:13}}>Compare plans →</Text>
     </View>}
   </Pressable>;
 }
@@ -78,7 +81,7 @@ export function PlanComparison({annual=false,active=false}:{annual?:boolean;acti
     </View>
     {member&&!active&&<View style={{gap:8}}>
       <TextInput accessibilityLabel="Coupon code" editable={!loading} maxLength={40} value={coupon} onChangeText={v=>{code(v);print('');}} placeholder="Coupon code (optional)" style={{padding:10,fontSize:16,backgroundColor:paper}}/>
-      <View style={{flexDirection:'row',gap:8}}>{plans.map(p=><Pressable key={p.name} disabled={loading} accessibilityRole="button" onPress={()=>quote(p.name)} style={{flex:1,backgroundColor:ink,padding:10}}><Text style={{textAlign:'center',color:paper,fontWeight:'600'}}>Check {p.name} price</Text></Pressable>)}</View>
+      <View style={{flexDirection:'row',gap:8}}>{plans.map(p=><Pressable key={p.name} disabled={loading} accessibilityRole="button" onPress={()=>quote(p.name)} style={{flex:1,backgroundColor:ink,borderRadius:10,padding:10}}><Text style={{textAlign:'center',color:paper,fontWeight:'600'}}>Check {p.name} price</Text></Pressable>)}</View>
       {(!!summary||loading)&&<Text accessibilityLiveRegion="polite">{loading?'Checking price…':summary}</Text>}
     </View>}
     <Text style={{fontSize:15,fontWeight:'700'}}>Monthly benefits</Text>

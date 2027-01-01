@@ -128,7 +128,7 @@ export function Threads({viewProfile,mutual=[],rows,go,open,move,status,demo=fal
           <TextInput style={{flex:1,minWidth:0,fontSize:14,height:40,color:'#151515'}} value={query} onChangeText={search} placeholder="Search messages" placeholderTextColor="#666" accessibilityLabel="Search messages" returnKeyType="search"/>
           {!!query&&<Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={()=>search('')} hitSlop={10}><Text style={{fontSize:18}}>×</Text></Pressable>}
         </View>
-        {!demo&&<Pressable accessibilityRole="button" accessibilityLabel="New message" onPress={()=>go('connections')} style={{backgroundColor:'#D5F542',height:42,justifyContent:'center',paddingHorizontal:12}}><Text style={{fontSize:13,fontWeight:'700',color:'#151515'}}>＋ New</Text></Pressable>}
+        {!demo&&<Pressable accessibilityRole="button" accessibilityLabel="New message" onPress={()=>go('connections')} style={{backgroundColor:'#D5F542',borderRadius:10,height:42,justifyContent:'center',paddingHorizontal:12}}><Text style={{fontSize:13,fontWeight:'700',color:'#151515'}}>＋ New</Text></Pressable>}
       </View>
     </Heading>
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:100,flexGrow:1}}>

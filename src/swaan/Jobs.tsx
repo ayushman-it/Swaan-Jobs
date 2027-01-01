@@ -60,7 +60,7 @@ export function NewYearCard({go}:{go:Go}){
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{fontSize:10,fontWeight:'700',letterSpacing:1.8,color:'#D5F542',flex:1}}>SWAAN JOBS · NEW YEAR</Text><Pressable accessibilityRole="button" accessibilityLabel="Dismiss New Year greeting" hitSlop={8} onPress={()=>{setVisible(false);if(Platform.OS==='web'&&typeof window!=='undefined'){try{window.sessionStorage.setItem('swaan-new-year-2027-dismissed','yes');}catch{}}}} style={{width:30,height:30,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'rgba(255,255,255,.22)',borderRadius:15}}><Text style={{fontSize:20,color:'white'}}>×</Text></Pressable></View>
    <Text accessibilityRole="header" style={{fontSize:24,lineHeight:29,fontWeight:'800',color:'white',letterSpacing:-.6}}>Happy New Year <Text style={{color:'#D5F542'}}>2027</Text></Text>
    <Text style={{fontSize:12,lineHeight:18,color:'#E4E6DF',maxWidth:280}}>New year. New opportunities. A brighter career.</Text>
-   <Pressable accessibilityRole="button" onPress={()=>go('search')} style={{alignSelf:'flex-start',marginTop:4,minHeight:36,justifyContent:'center',paddingHorizontal:12,backgroundColor:'#D5F542',borderRadius:7}}><Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>Explore opportunities →</Text></Pressable>
+   <Pressable accessibilityRole="button" onPress={()=>go('search')} style={{alignSelf:'flex-start',marginTop:4,minHeight:36,justifyContent:'center',paddingHorizontal:12,backgroundColor:'#D5F542',borderRadius:10}}><Text style={{fontSize:12,fontWeight:'700',color:'#151515'}}>Explore opportunities →</Text></Pressable>
  </View>;
 }
 export function SponsoredBanner({inset,go}:{inset:number;go:Go}){
@@ -185,7 +185,7 @@ export function Jobs({id,go}:{id:string;go:Go}) {
     </>}
     {search && <>
       <TextInput accessibilityLabel="Search jobs" style={s.input} placeholderTextColor="#595959" placeholder="Search skills, roles or location" value={query} onChangeText={setQuery}/>
-      <View style={[s.row,{flexWrap:'wrap'}]}>{['All locations','Remote',demo.city].map(item=><Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:filter===item}} onPress={()=>setFilter(item)} style={{borderWidth:1,borderColor:'#E4E6DF',paddingHorizontal:10,paddingVertical:7,backgroundColor:filter===item?'#D5F542':'white'}}><Text style={{fontSize:12,color:'#151515'}}>{item}</Text></Pressable>)}</View>
+      <View style={[s.row,{flexWrap:'wrap'}]}>{['All locations','Remote',demo.city].map(item=><Pressable key={item} accessibilityRole="tab" accessibilityState={{selected:filter===item}} onPress={()=>setFilter(item)} style={{borderWidth:1,borderColor:'#E4E6DF',paddingHorizontal:10,paddingVertical:7,borderRadius:10,backgroundColor:filter===item?'#D5F542':'white'}}><Text style={{fontSize:12,color:'#151515'}}>{item}</Text></Pressable>)}</View>
     </>}
     {!results.length && <EmptyState kind="work" title="No jobs found" detail="Try a different category or location." label="Browse all jobs" action={()=>{setQuery('');setFilter('All locations');go('search');}}/>}
     {results.map(job=>home||search?<View style={[s.card,{padding:15}]} key={job.index}>

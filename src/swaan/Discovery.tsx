@@ -31,7 +31,7 @@ export function ExploreSearch({value,change}:{value:string;change:(v:string)=>vo
   </View>;
 }
 function CompactButton({label,onPress,primary=false}:{label:string;onPress:()=>void;primary?:boolean}){
-  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={3} style={({pressed})=>({minHeight:32,borderRadius:8,paddingHorizontal:10,paddingVertical:7,justifyContent:'center',borderWidth:1,borderColor:primary?'#D5F542':'#ddd',backgroundColor:primary?'#D5F542':'white',opacity:pressed?.65:1})}>
+  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={3} style={({pressed})=>({minHeight:32,borderRadius:10,paddingHorizontal:10,paddingVertical:7,justifyContent:'center',borderWidth:1,borderColor:primary?'#D5F542':'#ddd',backgroundColor:primary?'#D5F542':'white',opacity:pressed?.65:1})}>
     <Text style={{fontSize:13,fontWeight:'700',color:'#151515'}}>{label}</Text>
   </Pressable>;
 }
@@ -51,7 +51,7 @@ export function Discovery({items,initialGroup='Jobs',city,applied,saved,headerSe
     <View style={{gap:9,paddingBottom:8}}>
       <ExploreSearch value={query} change={setQuery}/>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,height:38}} contentContainerStyle={{gap:6,alignItems:'center',paddingVertical:3,paddingRight:12}}>
-        {['All',...cities,'Remote'].map(value=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:location===value}} onPress={()=>setLocation(value)} style={{height:32,minWidth:64,flexShrink:0,justifyContent:'center',alignItems:'center',paddingHorizontal:10,backgroundColor:location===value?'#D5F542':'white'}}><Text style={{fontSize:11,color:'#151515'}}>{value==='All'?'All locations':value}</Text></Pressable>)}
+        {['All',...cities,'Remote'].map(value=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:location===value}} onPress={()=>setLocation(value)} style={{height:32,minWidth:64,borderRadius:10,flexShrink:0,justifyContent:'center',alignItems:'center',paddingHorizontal:10,backgroundColor:location===value?'#D5F542':'white'}}><Text style={{fontSize:11,color:'#151515'}}>{value==='All'?'All locations':value}</Text></Pressable>)}
       </ScrollView>
       {group==='Jobs'&&<View style={[s.row,{paddingBottom:2}]}><CompactButton label="Applied jobs →" onPress={applied}/><CompactButton label="Saved jobs" onPress={saved}/></View>}
     </View>

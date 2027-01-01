@@ -829,9 +829,9 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         <View style={{flex:1}}><Button glass dark icon="post" label="Post a vacancy" onPress={create}/></View>
       </View>
       <CategoryGrid go={go}/><TimesEntry/>
-      <Pressable accessibilityRole="button" accessibilityLabel="Nearby Services" onPress={()=>router.push('/local-gigs')} style={{flexDirection:'row',alignItems:'center',gap:10,padding:10,backgroundColor:'#F0F8D3',borderWidth:1,borderColor:'#DCE9A6',borderRadius:0}}>
-        <Image source={require('../../assets/swaan/27fdead8b4f295c9.svg')} style={{width:26,height:26}} contentFit="contain"/>
-        <View style={{flex:1}}><Text style={{fontSize:16,fontWeight:'700',color:'#151515'}}>Swaan Local</Text><Text style={{fontSize:12,color:'#454545'}}>Drivers · Electricians · Plumbers · Engineers</Text></View><Text style={{fontSize:22,color:'#151515'}}>→</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Nearby Services" onPress={()=>router.push('/local-gigs')} style={{flexDirection:'row',alignItems:'center',gap:11,padding:13,backgroundColor:'#F3F8DE',borderRadius:14}}>
+        <View style={{width:42,height:42,borderRadius:11,backgroundColor:'#E4F2AD',alignItems:'center',justifyContent:'center'}}><Image source={require('../../assets/swaan/27fdead8b4f295c9.svg')} style={{width:24,height:24}} contentFit="contain"/></View>
+        <View style={{flex:1,minWidth:0,gap:3}}><Text style={{fontSize:15,fontWeight:'700',color:'#151515'}}>Swaan Local</Text><Text style={{fontSize:12,lineHeight:17,color:'#454545'}}>Drivers · Electricians · Plumbers · Engineers</Text></View><View style={{width:28,height:28,borderRadius:14,backgroundColor:'white',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:18,color:'#151515'}}>→</Text></View>
       </Pressable>
       <View style={s.row}>
         <Pressable accessibilityRole="button" style={{flex:1}} onPress={()=>go('my-job-profiles')}>
