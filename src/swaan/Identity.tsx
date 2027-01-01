@@ -177,25 +177,22 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
 }){
   const sample=id.startsWith('sample-');
   const recent=experience?.split('\n')[0].split('|').pop()?.trim();
-  return <View style={{flex:1,backgroundColor:'white',padding:15,gap:9,borderRadius:14}}>
+  return <View style={{backgroundColor:'white',padding:15,gap:8,borderRadius:14}}>
     <Pressable accessibilityRole="button" accessibilityLabel={'View profile '+name} onPress={open} style={{flexDirection:'row',gap:12}}>
-      <View style={{width:48,height:48,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',overflow:'hidden',backgroundColor:'#F5F6F1'}}>
+      <View style={{width:44,height:44,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',overflow:'hidden',backgroundColor:'#F5F6F1'}}>
         {photo?<Image source={photo} contentFit="cover" style={{width:48,height:48}}/>:
-          sample?<Image source={require('../../assets/swaan/f4540b6694c868ee.png')} contentFit="fill" style={{width:192,height:65,position:'absolute',left:id==='sample-developer'?-48:0}}/>:
-          <Portrait name={name} value="initials" size={48}/>}
+          sample?<Image source={require('../../assets/swaan/f4540b6694c868ee.png')} contentFit="fill" style={{width:176,height:59,position:'absolute',left:id==='sample-developer'?-44:0}}/>:
+          <Portrait name={name} value="initials" size={44}/>}
       </View>
-      <View style={{flex:1,minWidth:0,gap:4}}>
-        <Text numberOfLines={1} style={{fontSize:16,lineHeight:21,fontWeight:'700',paddingRight:bookmark?30:0}}>{name.split(' · Sample')[0]}</Text>
-        <Text numberOfLines={1} style={{fontSize:14,fontWeight:'500',color:'#45483E'}}>{role}</Text>
-        <Text numberOfLines={1} style={{fontSize:12,color:'#737373'}}>{city}{sample?' · Sample':''}</Text>
-        {!!recent&&<Text numberOfLines={1} style={{fontSize:12,color:'#555'}}>{recent}</Text>}
+      <View style={{flex:1,minWidth:0,gap:3}}>
+        <Text numberOfLines={2} style={{fontSize:16,lineHeight:21,fontWeight:'700',paddingRight:bookmark?30:0}}>{name.split(' · Sample')[0]}</Text>
+        <Text numberOfLines={2} style={{fontSize:14,lineHeight:19,color:'#45483E'}}>{role}</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:9}}><Image source={{uri:vector('<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>')}} style={{width:15,height:15,opacity:.65}}/><Text numberOfLines={2} style={{flex:1,fontSize:13,color:'#62675C'}}>{city}{sample?' · Sample':''}</Text></View>
+        {!!recent&&<Text numberOfLines={1} style={{fontSize:12,color:'#62675C'}}>{recent}</Text>}
       </View>
     </Pressable>
-    {!!skills&&<View style={{flexDirection:'row',gap:5}}>{skills.split(/[,;\n]/).filter(Boolean).slice(0,3).map((skill,i)=>
-      <Text key={i} numberOfLines={1} style={{flexShrink:1,fontSize:12,padding:5,backgroundColor:'#F5F6F1'}}>{skill.trim()}</Text>)}</View>}
-    <View style={[s.row,{marginTop:'auto',paddingTop:9,borderTopWidth:1,borderColor:'#E4E6DF'}]}>
-      <Text numberOfLines={2} style={{flex:1,fontWeight:'600',fontSize:12,color:'#265D47'}}>● {status||'Open for work'}</Text>
-      <Button compact label="View profile" onPress={open}/>
+    <View style={{marginLeft:56,gap:6}}>{!!skills&&<Text numberOfLines={2} style={{fontSize:12,lineHeight:17,color:'#62675C'}}>{skills.split(/[,;\n]/).filter(Boolean).slice(0,3).map(v=>v.trim()).join(' · ')}</Text>}
+      {!!status&&<Text numberOfLines={2} style={{fontSize:12,color:'#506017'}}>{status}</Text>}
     </View>
     {bookmark&&<Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave profile':'Save profile'} accessibilityState={{selected:saved}} onPress={bookmark} hitSlop={5}
       style={{position:'absolute',right:6,top:6,padding:7,backgroundColor:saved?'#D5F542':'white'}}>

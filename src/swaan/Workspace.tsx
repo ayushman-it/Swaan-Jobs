@@ -384,7 +384,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     save(p.following?'unfollow':'follow',p.following?'Unfollowed '+p.name:'Following '+p.name,0,{peer:p.id})}/>;
   const person=(p:Person)=><View key={p.id} style={[s.row,{padding:15,borderRadius:14,backgroundColor:'white'}]}>
     <Pressable accessibilityRole="button" onPress={()=>visit(p.id)} style={[s.row,{flex:1,minWidth:0}]}>
-      <Portrait name={p.name} value={p.avatar} size={44}/><View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'600',fontSize:15}}>{p.name}</Text><Text numberOfLines={1} style={s.muted}>{data.talent?.find(t=>t.owner===p.id)?.title||companies[p.id]?.name||'Member'}</Text></View>
+      <Portrait name={p.name} value={p.avatar} size={44}/><View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'700',fontSize:16,lineHeight:21}}>{p.name}</Text><Text numberOfLines={1} style={s.muted}>{data.talent?.find(t=>t.owner===p.id)?.title||companies[p.id]?.name||'Member'}</Text></View>
     </Pressable>
     {follow(p)}
   </View>;
@@ -470,7 +470,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   const manage=(id:number)=>router.push({pathname:'/',params:{screen:'listings',listing:String(id)}});
   const viewCompany=(id:string)=>router.push({pathname:'/',params:{screen:'company-public',listing:id}});
   if(base==='search'&&!editing&&!companyMode){
-    const jobItems=entries.filter(e=>e.kind==='job').map(e=>({id:String(e.id),publicId:e.publicId,title:e.title,subtitle:(e.boostUntil?'Boosted · ':'')+employer(e),city:e.city,description:e.detail,skills:e.skills,experience:e.experience,pay:e.pay,image:e.individual?undefined:companies[e.owner]?.logo,detail:()=>open(e.id),
+    const jobItems=entries.filter(e=>e.kind==='job').map(e=>({id:String(e.id),created:e.created,saved:!!e.saved,bookmark:()=>void save(e.saved?'unsave':'save',e.saved?'Removed from saved jobs':'Job saved',e.id),publicId:e.publicId,title:e.title,subtitle:(e.boostUntil?'Boosted · ':'')+employer(e),city:e.city,description:e.detail,skills:e.skills,experience:e.experience,pay:e.pay,image:e.individual?undefined:companies[e.owner]?.logo,detail:()=>open(e.id),
       label:e.owner===me?'View applications':e.applied?'Track application':'Apply now',
       action:()=>e.owner===me?manage(e.id):e.applied?track(e.id):router.push({pathname:'/',params:{screen:'job',listing:String(e.id)+':apply'}})}));
     const items:DirectoryGroups={
@@ -863,7 +863,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       {shown.slice(0,limit).map(e=>base==='resume-manager'?<View key={e.id} style={s.card}>
         <Text style={s.section}>{e.title}</Text><Text style={s.muted}>{e.resume?'Résumé attached':'No résumé attached'}</Text>
         {files(e)}
-      </View>:home||category?<View key={e.id} style={[s.card,{gap:8,padding:15}]}>
+      </View>:(home||category||base==='saved-jobs')?<View key={e.id} style={[s.card,{gap:8,padding:15}]}>
         {!!e.boostUntil&&<Text style={{alignSelf:'flex-start',fontSize:12,fontWeight:'700',backgroundColor:'#D5F542',padding:5}}>↗ Boosted vacancy</Text>}
         <JobSummary title={e.title} company={employer(e)} city={e.city} pay={e.pay} created={e.created}
           logo={e.individual?undefined:companies[e.owner]?.logo} tags={[e.schedule,e.category?categoryName(e.category):'',e.experience]}
