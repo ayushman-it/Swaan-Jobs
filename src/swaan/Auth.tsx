@@ -125,7 +125,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
     </View>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1,height:1,backgroundColor:'#DDD'}}/><Text style={{fontSize:12,color:'#666'}}>{signup?'Already registered?':forgot?'Remember your password?':'New to Swaan Jobs?'}</Text><View style={{flex:1,height:1,backgroundColor:'#DDD'}}/></View>
     <Button label={forgot?'Back to sign in':signup?'Sign in':'Create an account'} onPress={()=>go(forgot||signup?'sign-in':'sign-up')}/>
-    <Text style={{fontSize:12,color:'#555',textAlign:'center',lineHeight:19}}>Learn how Swaan Jobs handles your information. <Text accessibilityRole="link" style={s.link} onPress={()=>void Linking.openURL('https://swaanjobs.cuboidsoft.in/website/privacy/').catch(()=>notify({message:'Could not open Privacy Policy'}))}>Privacy Policy</Text></Text>
+    <Text style={{fontSize:12,color:'#555',textAlign:'center',lineHeight:19}}>Learn how Swaan Jobs handles your information. <Text accessibilityRole="link" style={s.link} onPress={()=>void Linking.openURL('https://cuboidsoft.in/swaanjobs/website/privacy/').catch(()=>notify({message:'Could not open Privacy Policy'}))}>Privacy Policy</Text></Text>
     <Panel open={sent} close={closeModal}>
       {spamNotice?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:14}}>
         <View style={{width:52,height:52,backgroundColor:"#D5F542",alignItems:"center",justifyContent:"center"}}><AuthIcon name="mail" size={28}/></View>
