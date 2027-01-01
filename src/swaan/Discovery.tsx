@@ -30,7 +30,7 @@ export function ExploreSearch({value,change}:{value:string;change:(v:string)=>vo
   </View>;
 }
 function CompactButton({label,onPress,primary=false}:{label:string;onPress:()=>void;primary?:boolean}){
-  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={3} style={({pressed})=>({minHeight:36,paddingHorizontal:10,paddingVertical:7,justifyContent:'center',borderWidth:1,borderColor:primary?'#D5F542':'#ddd',backgroundColor:primary?'#D5F542':'white',opacity:pressed?.65:1})}>
+  return <Pressable accessibilityRole="button" onPress={onPress} hitSlop={3} style={({pressed})=>({minHeight:32,borderRadius:8,paddingHorizontal:10,paddingVertical:7,justifyContent:'center',borderWidth:1,borderColor:primary?'#D5F542':'#ddd',backgroundColor:primary?'#D5F542':'white',opacity:pressed?.65:1})}>
     <Text style={{fontSize:13,fontWeight:'700',color:'#151515'}}>{label}</Text>
   </Pressable>;
 }
@@ -55,19 +55,19 @@ export function Discovery({items,initialGroup='Jobs',city,applied,saved,headerSe
       {group==='Jobs'&&<View style={[s.row,{paddingBottom:2}]}><CompactButton label="Applied jobs →" onPress={applied}/><CompactButton label="Saved jobs" onPress={saved}/></View>}
     </View>
       <Text style={[s.muted,{fontSize:12}]}>{visible.length} {exact?'matching records':group.toLowerCase()} found</Text>
-      {visible.map(item=>!exact&&group==='Job seekers'?<TalentCard key={item.id} id={item.id} name={item.subtitle} role={item.title} city={item.city} photo={item.image} skills={item.skills} experience={item.experience} status={item.availability} bookmark={item.bookmark} saved={item.saved} open={item.detail}/>:<View key={item.id} style={[s.card,{gap:7,padding:11}]}>
+      {visible.map(item=>!exact&&group==='Job seekers'?<TalentCard key={item.id} id={item.id} name={item.subtitle} role={item.title} city={item.city} photo={item.image} skills={item.skills} experience={item.experience} status={item.availability} bookmark={item.bookmark} saved={item.saved} open={item.detail}/>:<View key={item.id} style={[s.card,{gap:8,padding:13,borderWidth:1,borderColor:'#E4E6DF',borderRadius:10}]}>
         <Pressable accessibilityRole="button" onPress={item.detail} style={[s.row,{alignItems:'flex-start'}]}>
-          {item.image?<Image source={item.image} style={{width:40,height:40}} contentFit="contain"/>:<Portrait name={item.subtitle||item.title} size={40}/>}
-          <View style={{flex:1,gap:5}}><Text style={{fontSize:16,fontWeight:'700'}}>{item.title}</Text><Text style={s.muted}>{item.subtitle} · {item.city}</Text>
+          <View style={{width:44,height:44,borderWidth:1,borderColor:'#E4E6DF',borderRadius:8,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{item.image?<Image source={item.image} style={{width:36,height:36}} contentFit="contain"/>:<Portrait name={item.subtitle||item.title} value="initials" size={42}/>}</View>
+          <View style={{flex:1,gap:5}}><Text style={{fontSize:16,fontWeight:'700'}}>{item.title}</Text><Text style={{fontSize:13,color:'#45483E'}}>{item.subtitle}</Text><View style={{flexDirection:'row',alignItems:'center',gap:5}}><LineIcon path='<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>' size={14} color="#62675C"/><Text style={{flex:1,fontSize:12,color:'#62675C'}}>{item.city}</Text></View>
             {!!item.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{item.publicId}</Text>}{!!item.availability&&<Text style={{fontSize:12,fontWeight:'600'}}>{item.availability}</Text>}
           </View>
         </Pressable>
         {!!item.pay&&<Text style={{fontWeight:'600'}}>{item.pay}</Text>}
         {!!item.experience&&<Text style={s.muted}>{item.experience}</Text>}
-        {!!item.description&&<Text numberOfLines={3} style={{lineHeight:19,color:'#444'}}>{item.description}</Text>}
+        {!!item.description&&group!=='Jobs'&&<Text numberOfLines={2} style={{lineHeight:19,color:'#444'}}>{item.description}</Text>}
         {!!item.skills&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:5}}>{item.skills.split(/[,;\n]/).filter(Boolean).slice(0,5).map((skill,i)=><Text key={i} style={{fontSize:11,paddingVertical:5,paddingHorizontal:7,backgroundColor:'#F5F6F1'}}>{skill.trim()}</Text>)}</View>}
         <View style={[s.row,{flexWrap:'wrap'}]}><CompactButton primary label={item.label||(group==='Jobs'?'View job':group==='Companies'?'View company':'View profile')} onPress={item.action||item.detail}/>
-          {group==='Jobs'&&item.action&&<CompactButton label="View job" onPress={item.detail}/>}</View>
+          </View>
       </View>)}
       {!visible.length&&<EmptyState kind={group==='Jobs'?'work':'people'} title={'No '+group.toLowerCase()+' found'} detail="Try a different search or location." label="Show all locations" action={()=>{setLocation('All');setQuery('');}}/>}
     </ScrollView>

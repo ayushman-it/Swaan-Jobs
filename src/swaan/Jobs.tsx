@@ -140,7 +140,7 @@ export function CandidateHighlight({people,visit,seeAll,toggle}:{people:Spotligh
           notify({message:saved?'Profile removed':'Profile saved'});
         }
         const sample=person.owner.startsWith('sample-');
-        return <View key={id} style={{width:144,backgroundColor:'white'}}>
+        return <View key={id} style={{width:144,backgroundColor:'white',borderWidth:1,borderColor:'#E4E6DF',borderRadius:10,overflow:'hidden'}}>
           <Pressable accessibilityRole="button" accessibilityLabel={'View profile '+person.name} onPress={()=>visit(id)}>
             <View style={{width:'100%',height:116,backgroundColor:'#E4E6DF',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
               {person.avatar?.startsWith('data:')?<>
@@ -168,7 +168,7 @@ export function CandidateHighlight({people,visit,seeAll,toggle}:{people:Spotligh
 }
 export function Spotlight({items,open,go}:{go:Go;items:{boostUntil?:number;id:number;title:string;company:string;city:string;pay?:string;logo?:string}[];open:(id:number)=>void}){
   const roles=items.slice(0,6).map((item,i)=><Pressable key={'job-'+item.id} accessibilityRole="button" onPress={()=>open(item.id)}
-        style={{width:169,borderWidth:1,borderColor:'#E4E6DF',backgroundColor:'white'}}>
+        style={{width:169,borderWidth:1,borderColor:'#E4E6DF',backgroundColor:'white',borderRadius:10,overflow:'hidden'}}>
         <View style={{height:116,overflow:'hidden'}}>
           <Image contentFit="fill" style={{width:668,height:223,left:-167*(/cook|cafe|barista/i.test(item.title)?0:/design|software|developer/i.test(item.title)?1:(i+2)%4)}} source={require('../../assets/swaan/f4540b6694c868ee.png')}/>
           {!!item.boostUntil&&<Text style={{position:'absolute',left:0,top:0,padding:6,fontSize:11,fontWeight:'700',backgroundColor:'#D5F542'}}>↗ Boosted</Text>}

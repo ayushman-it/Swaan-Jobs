@@ -382,7 +382,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   const title=category?categoryName(category):base==='applications'?'My applications':product?(allProducts?'Products':'My products'):base==='resume-manager'?'Résumés':personal?'Job profiles':base==='saved-jobs'?'Saved jobs':personal?name(me):base==='radar'?'Jobs in '+demo.city:skills?(mine?'My skills':'Skills'):mine?'My job posts':'Find work';
   const follow=(p:Person)=><Button label={p.following?'Following ✓':p.follower?'Follow back':'+ Follow'} onPress={()=>
     save(p.following?'unfollow':'follow',p.following?'Unfollowed '+p.name:'Following '+p.name,0,{peer:p.id})}/>;
-  const person=(p:Person)=><View key={p.id} style={[s.row,{paddingVertical:12,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
+  const person=(p:Person)=><View key={p.id} style={[s.row,{padding:12,borderWidth:1,borderColor:'#E4E6DF',borderRadius:10,backgroundColor:'white'}]}>
     <Pressable accessibilityRole="button" onPress={()=>visit(p.id)} style={[s.row,{flex:1,minWidth:0}]}>
       <Portrait name={p.name} value={p.avatar} size={44}/><View style={{flex:1}}><Text numberOfLines={1} style={{fontWeight:'600',fontSize:15}}>{p.name}</Text><Text numberOfLines={1} style={s.muted}>{data.talent?.find(t=>t.owner===p.id)?.title||companies[p.id]?.name||'Member'}</Text></View>
     </Pressable>
@@ -424,16 +424,16 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     const org=route==='company-public'?companies[p.id]:undefined;
     const career=data.talent?.find(t=>t.owner===p.id&&(!profileId||String(t.profileId)===profileId));
     if(route==='company-public'&&!org)return <EmptyState kind="work" title="Company unavailable" detail="Explore other openings." label="Find jobs" action={()=>go('search')}/>;
-    if(!org)return <View style={s.fill}><ScrollView style={{flex:1}} contentContainerStyle={{padding:18,gap:14}}>
+    if(!org)return <View style={[s.fill,{backgroundColor:'white'}]}><ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:14}}>
       {status}
       <View style={s.row}>
-        <Portrait name={p.name} value={p.avatar}/>
+        <View style={{borderRadius:10,overflow:'hidden',borderWidth:1,borderColor:'#E4E6DF'}}><Portrait name={p.name} value={p.avatar} size={60}/></View>
         <View style={{flex:1,gap:5}}><Text style={s.title}>{p.name}</Text>{!!p.publicEmail&&<Text accessibilityRole="link" style={s.link} onPress={()=>Linking.openURL('mailto:'+p.publicEmail)}>{p.publicEmail}</Text>}
           {!!career?.premium&&<Text style={{alignSelf:'flex-start',fontSize:12,fontWeight:'700',color:'#151515',backgroundColor:'#D5F542',paddingHorizontal:9,paddingVertical:4}}>✦ Swaan Premium</Text>}
           {!!p.follower&&<Text style={s.muted}>Follows you</Text>}
         </View>
       </View>
-      <View style={[s.row,{backgroundColor:'white',padding:12}]}>{[[p.followerCount||0,'Followers'],[p.followingCount||0,'Following']].map(([count,label])=><View key={label} style={{flex:1,alignItems:'center',gap:3}}><Text style={s.section}>{count}</Text><Text style={s.muted}>{label}</Text></View>)}{p.id!==me&&!!p.following&&!!p.follower&&<Text style={{fontWeight:'600',fontSize:12}}>Connected</Text>}</View>
+      <View style={[s.row,{backgroundColor:'#F3F7E3',padding:12,borderWidth:1,borderColor:'#E0E8C5',borderRadius:10}]}>{[[p.followerCount||0,'Followers'],[p.followingCount||0,'Following']].map(([count,label])=><View key={label} style={{flex:1,alignItems:'center',gap:3}}><Text style={s.section}>{count}</Text><Text style={s.muted}>{label}</Text></View>)}{p.id!==me&&!!p.following&&!!p.follower&&<Text style={{fontWeight:'600',fontSize:12}}>Connected</Text>}</View>
       {p.id===me?link('Manage job profiles','my-job-profiles'):<>
         <View style={[s.row,{flexWrap:'wrap'}]}>{follow(p)}<Button label="Personal message" onPress={()=>select(p.id)}/>
           {!!company&&!!career&&<Button primary label={'Message as '+company.name} onPress={()=>setRecruitFor(p.id)}/>}
@@ -447,7 +447,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         </View>
       </>}
       {!!career&&!career.resumePublic&&p.id!==me&&<Text style={s.muted}>Résumé not shared</Text>}
-      {career?<Career key={career.profileId} profile={career} manage={p.id===me?()=>go('my-job-profiles'):undefined}/>:<Text style={s.muted}>No public job profile.</Text>}{data.talent?.filter(t=>t.owner===p.id&&t.profileId!==career?.profileId).map(t=><Pressable accessibilityRole="button" key={t.profileId} onPress={()=>visit(p.id+':'+t.profileId)} style={s.card}><Text style={s.section}>{t.title}</Text><Text style={s.muted}>{t.city} · {t.experience}</Text><Text style={{fontWeight:'600'}}>View job profile →</Text></Pressable>)}
+      {career?<Career key={career.profileId} profile={career} manage={p.id===me?()=>go('my-job-profiles'):undefined}/>:<Text style={s.muted}>No public job profile.</Text>}{data.talent?.filter(t=>t.owner===p.id&&t.profileId!==career?.profileId).map(t=><Pressable accessibilityRole="button" key={t.profileId} onPress={()=>visit(p.id+':'+t.profileId)} style={[s.card,{borderWidth:1,borderColor:'#E4E6DF',borderRadius:10}]}><Text style={s.section}>{t.title}</Text><Text style={s.muted}>{t.city} · {t.experience}</Text><Text style={{fontWeight:'600'}}>View job profile →</Text></Pressable>)}
       {entries.filter(e=>e.owner===p.id&&(e.individual&&e.kind==='job'||e.kind==='skill'||e.kind==='product')).map(e=>
         <View key={e.id} style={s.card}><Text style={s.muted}>{e.kind==='job'?'Hiring':e.kind} · {e.city}</Text><Text style={s.section}>{e.title}</Text>
           <Text numberOfLines={4}>{e.detail}</Text>{!!e.pay&&<Text style={{fontWeight:'700'}}>{e.pay}</Text>}{e.kind==='job'&&<Button label="View job" onPress={()=>open(e.id)}/>} {e.kind==='skill'&&p.id!==me&&skillActions(e)}</View>)}
@@ -510,7 +510,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
       <Pressable accessibilityRole="button" accessibilityLabel="Find candidates open for work" onPress={()=>router.push({pathname:'/',params:{screen:'search',listing:'open'}})} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:'#EEF5D0',borderWidth:1,borderColor:'#D9E6A5',paddingHorizontal:10,paddingVertical:6}}>
         <ControlIcon name="people" size={21}/><View style={{flex:1,gap:1}}><Text style={{fontWeight:'700',fontSize:13,color:'#151515'}}>Find candidates</Text><Text style={{fontSize:11,color:'#4D5940'}}>Open for work</Text></View><ControlIcon name="arrow" size={17}/>
       </Pressable>
-      <View style={s.card}>
+      <View style={[s.card,{borderWidth:1,borderColor:'#E4E6DF',borderRadius:10}]}>
       <View style={[s.row,{gap:16}]}><AvatarSetup name={name(me)} value={people.find(p=>p.id===me)?.avatar} change={style=>save('avatar','Avatar updated',0,{style})} upload={image=>save('avatar','Avatar updated',0,{image})}/>
         <View style={{flex:1,gap:5}}><Text style={[s.section,{fontSize:18}]}>{name(me)}</Text>
           {!!profiles.length&&<Text style={s.muted}>{(primary||profiles[0]).title}</Text>}
@@ -869,7 +869,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
           logo={e.individual?undefined:companies[e.owner]?.logo} tags={[e.schedule,e.category?categoryName(e.category):'',e.experience]}
           open={()=>open(e.id)} saved={!!e.saved} toggle={()=>void save(e.saved?'unsave':'save',e.saved?'Removed from saved jobs':'Job saved',e.id)}/>
         {(e.owner===me||!!e.applied)&&<Button label={e.owner===me?'View applications':'Track application'} onPress={()=>e.owner===me?manage(e.id):track(e.id)}/>}
-      </View>:<View key={e.id} style={[s.card,{gap:10,borderRadius:0}]}>
+      </View>:<View key={e.id} style={[s.card,{gap:10,borderRadius:10,borderWidth:1,borderColor:'#E4E6DF'}]}>
         {personal&&base!=='resume-manager'&&web&&!!e.photo&&<Photo id={e.id} version={version}/>}
         <View style={s.row}>
           {kind==='job'&&(!e.individual&&companies[e.owner]?.logo?<Image source={{uri:companies[e.owner].logo}} style={{width:46,height:46}}/>:<Portrait name={employer(e)} value={people.find(p=>p.id===e.owner)?.avatar} size={46}/>)}

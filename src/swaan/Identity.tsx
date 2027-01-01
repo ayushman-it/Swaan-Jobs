@@ -122,15 +122,15 @@ export function Career({profile,manage}:{profile:Talent;manage?:()=>void}){
   const [tab,select]=useState('Profile');
   const sections=tab==='Profile'?[['About',profile.detail],['Experience',profile.experience],['Skills',profile.skills],['Projects',profile.projects]]:
     tab==='Credentials'&&profile.achievements?[['Achievements',profile.achievements]]:[];
-  return <View style={{gap:10}}>
-    <View style={s.card}>
+  return <View style={{gap:12}}>
+    <View style={[s.card,{borderWidth:1,borderColor:'#E0E8C5',borderRadius:10,backgroundColor:'#F3F7E3'}]}>
       <Text style={{color:'#176349',fontWeight:'700',fontSize:12}}>● {profile.available===0?'Availability paused':profile.headline||'Open for work'}</Text>
       <Text style={s.title}>{profile.title}</Text>{profile.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{profile.publicId}</Text>}
       <Text style={s.muted}>{[profile.city,profile.available===0?'':profile.availability,profile.schedule].filter(Boolean).join(' · ')}</Text>
     </View>
     <View style={{flexDirection:'row',backgroundColor:'white'}}>
       {careerTabs.map(([label,icon])=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:tab===label}} onPress={()=>select(label)}
-        style={{flex:1,alignItems:'center',gap:5,paddingVertical:10,borderBottomWidth:3,borderColor:tab===label?'#D5F542':'#E4E6DF'}}>
+        style={{flex:1,alignItems:'center',gap:5,paddingVertical:10,borderBottomWidth:3,borderColor:tab===label?'#151515':'#E4E6DF'}}>
         <Image source={{uri:icon}} style={{width:20,height:20,opacity:tab===label?1:0.55}}/>
         <Text style={{textAlign:'center',fontWeight:'600',fontSize:13,color:tab===label?'#151515':'#666'}}>{label}</Text>
       </Pressable>)}
@@ -177,12 +177,12 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
 }){
   const sample=id.startsWith('sample-');
   const recent=experience?.split('\n')[0].split('|').pop()?.trim();
-  return <View style={{flex:1,backgroundColor:'white',padding:12,gap:10}}>
+  return <View style={{flex:1,backgroundColor:'white',padding:13,gap:8,borderWidth:1,borderColor:'#E4E6DF',borderRadius:10}}>
     <Pressable accessibilityRole="button" accessibilityLabel={'View profile '+name} onPress={open} style={{flexDirection:'row',gap:12}}>
-      <View style={{width:76,height:86,overflow:'hidden',backgroundColor:'#F5F6F1'}}>
-        {photo?<Image source={photo} contentFit="cover" style={{width:76,height:86}}/>:
-          sample?<Image source={require('../../assets/swaan/f4540b6694c868ee.png')} contentFit="fill" style={{width:304,height:102,position:'absolute',left:id==='sample-developer'?-76:0}}/>:
-          <Portrait name={name} value="initials" size={76}/>}
+      <View style={{width:48,height:48,borderRadius:8,borderWidth:1,borderColor:'#E4E6DF',overflow:'hidden',backgroundColor:'#F5F6F1'}}>
+        {photo?<Image source={photo} contentFit="cover" style={{width:48,height:48}}/>:
+          sample?<Image source={require('../../assets/swaan/f4540b6694c868ee.png')} contentFit="fill" style={{width:192,height:65,position:'absolute',left:id==='sample-developer'?-48:0}}/>:
+          <Portrait name={name} value="initials" size={48}/>}
       </View>
       <View style={{flex:1,minWidth:0,gap:4}}>
         <Text numberOfLines={1} style={[s.section,{paddingRight:bookmark?30:0}]}>{name.split(' · Sample')[0]}</Text>
@@ -195,7 +195,7 @@ export function TalentCard({id,name,role,city,photo,status,skills,experience,ope
       <Text key={i} numberOfLines={1} style={{flexShrink:1,fontSize:12,padding:5,backgroundColor:'#F5F6F1'}}>{skill.trim()}</Text>)}</View>}
     <View style={[s.row,{marginTop:'auto',paddingTop:9,borderTopWidth:1,borderColor:'#E4E6DF'}]}>
       <Text numberOfLines={2} style={{flex:1,fontWeight:'600',fontSize:12,color:'#265D47'}}>● {status||'Open for work'}</Text>
-      <Button primary label="View profile →" onPress={open}/>
+      <Button compact label="View profile" onPress={open}/>
     </View>
     {bookmark&&<Pressable accessibilityRole="button" accessibilityLabel={saved?'Unsave profile':'Save profile'} accessibilityState={{selected:saved}} onPress={bookmark} hitSlop={5}
       style={{position:'absolute',right:6,top:6,padding:7,backgroundColor:saved?'#D5F542':'white'}}>

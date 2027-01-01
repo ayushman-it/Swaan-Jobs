@@ -42,9 +42,9 @@ export function DemoCandidate({listing,go}:{listing?:string;go:Go}){
  const key='follow-'+candidate.owner,following=demo.statuses[key]==='yes';
  const bookmark="saved-"+candidate.owner;
  const saved=demo.statuses[bookmark]==="yes";
- return <View style={{flex:1}}><ScrollView style={{flex:1}} contentContainerStyle={{padding:14,gap:10}}>
-   <View style={[s.card,s.row]}><Portrait name={candidate.name}/><View style={{flex:1,gap:4}}><Text style={s.title}>{candidate.name}</Text><Text style={s.muted}>{candidate.city}</Text></View></View>
-   <View style={[s.card,s.row]}><Text style={{flex:1,fontWeight:'600'}}>{following?1:0} followers</Text><Text style={{flex:1}}>0 following</Text></View>
+ return <View style={{flex:1,backgroundColor:'white'}}><ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:12}}>
+   <View style={[s.card,s.row]}><View style={{borderRadius:10,overflow:'hidden'}}><Portrait name={candidate.name} size={60}/></View><View style={{flex:1,gap:4}}><Text style={s.title}>{candidate.name}</Text><Text style={s.muted}>{candidate.city}</Text></View></View>
+   <View style={[s.card,s.row,{backgroundColor:'#F3F7E3',borderWidth:1,borderColor:'#E0E8C5',borderRadius:10}]}><Text style={{flex:1,fontWeight:'600'}}>{following?1:0} followers</Text><Text style={{flex:1}}>0 following</Text></View>
    <Button primary label={following?'Following ✓':'+ Follow'} onPress={()=>{update({statuses:{...demo.statuses,[key]:following?'no':'yes'}});notify({message:following?'Unfollowed sample candidate':'Following sample candidate'});}}/>
    <Career profile={candidate}/>
  </ScrollView>
