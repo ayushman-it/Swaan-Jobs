@@ -31,27 +31,38 @@ const premiumArtwork='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<sv
 const occupationArt=[21812146,32588548,3861958,5835464,7480453,26861411].map(id=>'https://images.pexels.com/photos/'+id+'/pexels-photo-'+id+'.jpeg?auto=compress&cs=tinysrgb&w=640');
 const occupationShade='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" preserveAspectRatio="none"><defs><linearGradient id="fade"><stop stop-color="#151515"/><stop offset=".35" stop-color="#151515"/><stop offset=".65" stop-color="#151515" stop-opacity=".72"/><stop offset="1" stop-color="#101810" stop-opacity=".42"/></linearGradient></defs><rect width="640" height="320" fill="url(#fade)"/></svg>');
 function OccupationBackdrop(){
-  const [index,setIndex]=useState(0);
+  const [index,setIndex]=useState(-1);
+  const [ready,setReady]=useState<number[]>([]);
   const [motion,setMotion]=useState(false);
   const [foreground,setForeground]=useState(AppState.currentState==='active'||AppState.currentState==null);
-  const fade=useRef(new Animated.Value(1)).current;
+  const fades=useRef(occupationArt.map(()=>new Animated.Value(0))).current;
+  const current=useRef(-1);
   useEffect(()=>{let alive=true;AccessibilityInfo.isReduceMotionEnabled().then(v=>{if(alive)setMotion(!v)}).catch(()=>{});const sub=AccessibilityInfo.addEventListener('reduceMotionChanged',v=>setMotion(!v));const app=AppState.addEventListener('change',v=>setForeground(v==='active'));return()=>{alive=false;sub.remove();app.remove()}},[]);
   useEffect(()=>{
-    if(!motion||!foreground){fade.setValue(1);return;}
+    if(index===-1&&ready.length){const first=ready.includes(0)?0:ready[0];fades[first].setValue(1);current.current=first;setIndex(first);}
+  },[ready,index,fades]);
+  useEffect(()=>{
+    if(index<0||!motion||!foreground||ready.length<2)return;
     let alive=true;
+    const next=Array.from({length:occupationArt.length},(_,i)=>(index+i+1)%occupationArt.length).find(i=>i!==index&&ready.includes(i));
+    if(next===undefined)return;
     const timer=setTimeout(()=>{
-      Animated.timing(fade,{toValue:0,duration:900,useNativeDriver:Platform.OS!=='web'}).start(({finished})=>{
-        if(finished&&alive){setIndex(i=>(i+1)%occupationArt.length);fade.setValue(1);}
+      // Keep the outgoing photo fully opaque until the incoming photo is visible.
+      // Both images stay mounted; only the incoming layer changes opacity.
+      fades[next].setValue(0);
+      Animated.timing(fades[next],{toValue:1,duration:850,useNativeDriver:Platform.OS!=='web',isInteraction:false}).start(({finished})=>{
+        if(finished&&alive){current.current=next;fades[index].setValue(0);setIndex(next);}
       });
     },3400);
-    return()=>{alive=false;clearTimeout(timer);fade.stopAnimation();};
-  },[index,motion,foreground,fade]);
+    return()=>{alive=false;clearTimeout(timer);fades[next].stopAnimation();if(current.current!==next)fades[next].setValue(0);};
+  },[index,ready,motion,foreground,fades]);
   const layer={position:'absolute' as const,top:0,right:0,bottom:0,left:0};
   return <View pointerEvents="none" accessible={false} style={layer}>
     <Image accessible={false} source={{uri:premiumArtwork}} contentFit="cover" style={layer}/>
     <View style={{position:'absolute',top:0,right:0,bottom:0,width:'68%'}}>
-      <Image key={'next-'+index} accessible={false} source={{uri:occupationArt[(index+1)%occupationArt.length]}} cachePolicy="memory-disk" contentFit="cover" style={layer}/>
-      <Animated.View style={[layer,{opacity:fade}]}><Image key={'current-'+index} accessible={false} source={{uri:occupationArt[index]}} cachePolicy="memory-disk" contentFit="cover" style={layer}/></Animated.View>
+      {occupationArt.map((uri,i)=><Animated.View key={uri} style={[layer,{opacity:fades[i],zIndex:i===index?1:2}]}>
+        <Image accessible={false} source={{uri}} cachePolicy="memory-disk" contentFit="cover" transition={0} onLoad={()=>setReady(prev=>prev.includes(i)?prev:[...prev,i])} style={layer}/>
+      </Animated.View>)}
     </View>
     <Image accessible={false} source={{uri:occupationShade}} contentFit="fill" style={layer}/>
   </View>;
