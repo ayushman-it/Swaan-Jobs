@@ -426,12 +426,12 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
     if(route==='company-public'&&!org)return <EmptyState kind="work" title="Company unavailable" detail="Explore other openings." label="Find jobs" action={()=>go('search')}/>;
     if(!org)return <View style={s.fill}><ScrollView style={{flex:1}} contentContainerStyle={{padding:16,gap:14}}>
       {status}
-      <View style={[s.card,{padding:14,flexDirection:'row',alignItems:'center',gap:12}]}>
-        <View style={{width:64,height:64,flexShrink:0,borderRadius:12,overflow:'hidden',borderWidth:1,borderColor:'#E4E6DF'}}><Portrait name={p.name} value={p.avatar} size={62} rounded/></View>
-        <View style={{flex:1,minWidth:0,gap:5,alignItems:'flex-start'}}>
-          <Text style={{fontSize:18,lineHeight:23,fontWeight:'700',color:'#151515',flexShrink:1,maxWidth:'100%'}}>{p.name}</Text>
-          {!!p.publicEmail&&<Text accessibilityRole="link" accessibilityLabel={p.publicEmail} selectable style={{fontSize:12,lineHeight:17,color:'#62675C',fontWeight:'400',maxWidth:'100%',flexShrink:1}} onPress={()=>Linking.openURL('mailto:'+p.publicEmail)}>{p.publicEmail.replace(/([@._-])/g,'$1\u200B')}</Text>}
-          {!!career?.premium&&<Text style={{alignSelf:'flex-start',maxWidth:'100%',fontSize:11,lineHeight:15,fontWeight:'700',color:'#151515',backgroundColor:'#D5F542',paddingHorizontal:9,paddingVertical:4,borderRadius:8,overflow:'hidden',marginTop:2}}>✦ Swaan Premium</Text>}
+      <View style={[s.card,{width:'100%',padding:12,flexDirection:'row',alignItems:'center',gap:12}]}>
+        <View style={{width:58,height:58,flexShrink:0,borderRadius:29,overflow:'hidden',borderWidth:1,borderColor:'#E4E6DF'}}><Portrait name={p.name} value={p.avatar} size={56} rounded/></View>
+        <View style={{flex:1,flexBasis:0,minWidth:0,gap:4,alignItems:'flex-start'}}>
+          <Text style={{width:'100%',fontSize:17,lineHeight:21,fontWeight:'700',color:'#151515',flexShrink:1}}>{p.name}</Text>
+          {!!p.publicEmail&&<Text accessibilityRole="link" accessibilityLabel={p.publicEmail} selectable style={{width:'100%',fontSize:12,lineHeight:16,color:'#62675C',fontWeight:'400',flexShrink:1}} onPress={()=>Linking.openURL('mailto:'+p.publicEmail)}>{p.publicEmail.replace(/([@._-])/g,'$1\u200B')}</Text>}
+          {!!career?.premium&&<Text style={{alignSelf:'flex-start',maxWidth:'100%',fontSize:11,lineHeight:15,fontWeight:'700',color:'#151515',backgroundColor:'#D5F542',paddingHorizontal:8,paddingVertical:3,borderRadius:8,overflow:'hidden',marginTop:1}}>✦ Swaan Premium</Text>}
           {!!p.follower&&<Text style={s.muted}>Follows you</Text>}
         </View>
       </View>
