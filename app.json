@@ -35,7 +35,6 @@
       ]
     ],
     "experiments": {
-      "baseUrl": "/swaanjobs",
       "typedRoutes": true,
       "reactCompiler": true
     }
