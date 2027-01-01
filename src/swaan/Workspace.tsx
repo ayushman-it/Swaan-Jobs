@@ -500,35 +500,35 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
   </ScrollView>;
   if(base==='profile'){
     const primary=profiles.find(p=>p.visible);
-    return <ScrollView contentContainerStyle={{padding:16,paddingBottom:100,gap:10}}>
+    return <ScrollView style={{backgroundColor:'#F7F8F5'}} contentContainerStyle={{padding:14,paddingBottom:112,gap:12}}>
       {status}
-      <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-        <Text accessibilityRole="header" style={[s.title,{flex:1,fontSize:22}]}>My profile</Text>
-        {primary&&<Pressable accessibilityRole="button" accessibilityLabel="View public profile" onPress={()=>visit(me+':'+primary.id)} style={{minHeight:44,paddingHorizontal:8,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>Public profile</Text><ControlIcon name="external" size={14}/></Pressable>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh profile" onPress={refresh} style={{width:44,height:44,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',alignItems:'center',justifyContent:'center'}}><ControlIcon name="refresh" size={18}/></Pressable>
+      <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+        <Text accessibilityRole="header" style={[s.title,{flex:1,minWidth:100,fontSize:23}]}>My profile</Text>
+        {primary&&<Pressable accessibilityRole="button" accessibilityLabel="View public profile" onPress={()=>visit(me+':'+primary.id)} style={{minHeight:44,borderRadius:12,paddingHorizontal:10,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',flexDirection:'row',alignItems:'center',gap:5}}><Text style={{fontSize:12,fontWeight:'600',color:'#151515'}}>Public profile</Text><ControlIcon name="external" size={14}/></Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Refresh profile" onPress={refresh} style={{width:44,height:44,borderRadius:12,backgroundColor:'white',borderWidth:1,borderColor:'#DFE2D8',alignItems:'center',justifyContent:'center'}}><ControlIcon name="refresh" size={18}/></Pressable>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Find candidates open for work" onPress={()=>router.push({pathname:'/',params:{screen:'search',listing:'open'}})} style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:'#EEF5D0',borderWidth:1,borderColor:'#D9E6A5',paddingHorizontal:10,paddingVertical:6}}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Find candidates open for work" onPress={()=>router.push({pathname:'/',params:{screen:'search',listing:'open'}})} style={{minHeight:56,borderRadius:14,flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#EEF5D0',borderWidth:1,borderColor:'#D9E6A5',paddingHorizontal:12,paddingVertical:10}}>
         <ControlIcon name="people" size={21}/><View style={{flex:1,gap:1}}><Text style={{fontWeight:'700',fontSize:13,color:'#151515'}}>Find candidates</Text><Text style={{fontSize:11,color:'#4D5940'}}>Open for work</Text></View><ControlIcon name="arrow" size={17}/>
       </Pressable>
-      <View style={[s.card,{}]}>
-      <View style={[s.row,{gap:16}]}><AvatarSetup name={name(me)} value={people.find(p=>p.id===me)?.avatar} change={style=>save('avatar','Avatar updated',0,{style})} upload={image=>save('avatar','Avatar updated',0,{image})}/>
-        <View style={{flex:1,gap:5}}><Text style={[s.section,{fontSize:18}]}>{name(me)}</Text>
+      <View style={[s.card,{borderRadius:20,padding:14,gap:12}]}>
+      <View style={[s.row,{gap:12,alignItems:'flex-start'}]}><AvatarSetup name={name(me)} value={people.find(p=>p.id===me)?.avatar} change={style=>save('avatar','Avatar updated',0,{style})} upload={image=>save('avatar','Avatar updated',0,{image})} compact/>
+        <View style={{flex:1,minWidth:0,gap:5,paddingTop:2}}><Text style={[s.section,{fontSize:19,lineHeight:24}]}>{name(me)}</Text>
           {!!profiles.length&&<Text style={s.muted}>{(primary||profiles[0]).title}</Text>}
-          <ProfileLocation/></View>
+          <ProfileLocation/><View style={{alignSelf:'flex-start',backgroundColor:data.available?'#EEF5D0':'#F1F2EE',borderRadius:12,paddingHorizontal:9,paddingVertical:5}}><Text style={{fontSize:11,fontWeight:'600',color:'#35402A'}}>{data.available?'Open to opportunities':'Availability paused'}</Text></View></View>
       </View>
-      <View style={[s.row,{paddingVertical:10,borderBottomWidth:1,borderColor:'#E4E6DF'}]}>
+      <View style={[s.row,{paddingHorizontal:10,paddingVertical:3,borderRadius:12,backgroundColor:'#F7F8F4'}]}>
         <View style={{flex:1}}><Text style={s.section}>Available for work</Text><Text style={s.muted}>{data.available?'Open to opportunities':'Availability paused'}</Text></View>
-        <Pressable accessibilityRole="switch" aria-checked={!!data.available} disabled={busy} accessibilityState={{checked:!!data.available,disabled:busy}} accessibilityLabel="Available for work" onPress={()=>save('availability','Availability updated',0,{active:data.available?'0':'1'})} style={{minWidth:46,minHeight:44,alignItems:'center',justifyContent:'center'}}><SwitchTrack checked={!!data.available}/></Pressable>
+        <Pressable accessibilityRole="switch" aria-checked={!!data.available} disabled={busy} accessibilityState={{checked:!!data.available,disabled:busy}} accessibilityLabel="Available for work" onPress={()=>save('availability','Availability updated',0,{active:data.available?'0':'1'})} style={{minWidth:46,minHeight:44,alignItems:'center',justifyContent:'center'}}><SwitchTrack checked={!!data.available} rounded/></Pressable>
       </View>
-      <View style={[s.row,{borderTopWidth:1,borderBottomWidth:1,borderColor:'#E4E6DF',paddingVertical:16}]}>
-        {([['Applications',(data.appliedJobs||[]).length,'applications'],['Saved jobs',entries.filter(e=>e.saved).length,'saved-jobs'],['Job profiles',profiles.length,'my-job-profiles']] as const).map(([label,count,to])=>
-          <Pressable key={label} accessibilityRole="button" style={{flex:1,alignItems:'center',gap:4}} onPress={()=>go(to)}>
-            <Text style={s.section}>{count}</Text><Text style={{fontSize:12,color:'#555'}}>{label}</Text>
+      <View style={[s.row,{borderTopWidth:1,borderColor:'#E4E6DF',paddingTop:14,paddingBottom:4,gap:0}]}>
+        {([['Applications',(data.appliedJobs||[]).length,'applications'],['Saved jobs',entries.filter(e=>e.saved).length,'saved-jobs'],['Job profiles',profiles.length,'my-job-profiles']] as const).map(([label,count,to],i)=>
+          <Pressable key={label} accessibilityRole="button" style={{flex:1,minWidth:0,alignItems:'center',gap:4,borderLeftWidth:i?1:0,borderColor:'#E4E6DF',paddingHorizontal:3,paddingVertical:5}} onPress={()=>go(to)}>
+            <Text style={[s.section,{fontSize:20,lineHeight:24}]}>{count}</Text><Text style={{fontSize:11,color:'#555',textAlign:'center'}}>{label}</Text>
           </Pressable>)}
       </View>
       {!primary&&<Text style={s.muted}>Publish a job profile to appear in Explore.</Text>}
       </View>
-      <Pressable accessibilityRole="button" onPress={()=>showGate('Swaan Free Access')} style={[s.row,{backgroundColor:'#151515',padding:14}]}>
+      <Pressable accessibilityRole="button" onPress={()=>showGate('Swaan Free Access')} style={[s.row,{backgroundColor:'#151515',borderRadius:14,padding:14}]}>
         <Text style={{color:'#D5F542',fontWeight:'700',flex:1}}>★ {'Everything is free'}</Text>
         <Text style={{color:'white'}}>View benefits ›</Text></Pressable>
       {!!data.offers?.length&&<View style={s.card}><Text style={s.section}>Skill offers</Text>
@@ -537,7 +537,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
           {o.owner===me&&o.status==='Pending'&&<View style={s.row}>{['Accepted','Declined'].map(decision=><Button key={decision} label={decision==='Accepted'?'Accept':'Decline'} onPress={()=>save('review-offer','Offer updated',o.entry,{peer:o.buyer,decision})}/>)}</View>}
         </View>)}</View>}
       <View style={s.card}>
-        <Pressable accessibilityRole="button" onPress={()=>setContacts(contacts?undefined:{publicEmail:data.account?.public_email||'',businessEmail:data.account?.business_email||''})}><Text style={s.section}>Public contact emails {contacts?'−':'+'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:!!contacts}} onPress={()=>setContacts(contacts?undefined:{publicEmail:data.account?.public_email||'',businessEmail:data.account?.business_email||''})} style={[s.row,{minHeight:30}]}><Text style={[s.section,{flex:1}]}>Public contact emails</Text><Text style={{fontSize:20,color:'#151515'}}>{contacts?'−':'+'}</Text></Pressable>
         {contacts&&<>
           <Text style={s.muted}>Anyone can see these addresses for free. Leave blank to keep them private.</Text>
           {(['publicEmail','businessEmail'] as const).map(k=><TextInput key={k} accessibilityLabel={k} placeholder={k==='publicEmail'?'Candidate email':'Company email'} keyboardType="email-address" autoCapitalize="none" style={s.input} value={contacts[k]} onChangeText={v=>setContacts({...contacts,[k]:v})}/>)}
@@ -554,14 +554,14 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
           ['Saved profiles',()=>router.push({pathname:'/',params:{screen:'connections',listing:'saved'}})]]]
       ] as const).map(([heading,rows])=><View key={heading} style={{gap:8}}>
         <Text style={s.section}>{heading}</Text>
-        <View style={{backgroundColor:'white',paddingHorizontal:14}}>
+        <View style={[s.card,{paddingHorizontal:14,paddingVertical:3,gap:0}]}>
           {rows.map(([label,press],i)=><View key={label}
             style={[s.row,{minHeight:48,paddingVertical:10,borderTopWidth:i?1:0,borderColor:'#E4E6DF'}]}>
             <Pressable accessibilityRole="button" onPress={press} style={{flex:1,gap:2}}>
               <Text style={{fontSize:15,fontWeight:'500'}}>{label}</Text>
               {heading==='My work'&&i===0&&<Text style={{fontSize:12,color:'#555'}}>{data.canMessage?'Multiple job profiles unlocked with Premium':'1 free profile · Upgrade to Premium for multiple job profiles'}</Text>}
             </Pressable>
-            {heading==='My work'&&i===0&&!data.canMessage&&<Pressable accessibilityRole="button" onPress={()=>showGate('Multiple job profiles')} hitSlop={6} style={{backgroundColor:'#D5F542',paddingHorizontal:8,paddingVertical:4}}>
+            {heading==='My work'&&i===0&&!data.canMessage&&<Pressable accessibilityRole="button" onPress={()=>showGate('Multiple job profiles')} hitSlop={6} style={{backgroundColor:'#D5F542',borderRadius:10,paddingHorizontal:8,paddingVertical:4}}>
               <Text style={{fontSize:11,fontWeight:'700',color:'#151515'}}>Premium</Text>
             </Pressable>}
             <Pressable accessibilityRole="button" onPress={press} hitSlop={6}><Text style={s.muted}>›</Text></Pressable>
@@ -569,7 +569,7 @@ export function Workspace({base:route,go,listing,headerSearch,onSearch}:{base:st
         </View>
       </View>)}
       <Text style={s.section}>Account</Text>
-      <View style={{backgroundColor:'white',paddingHorizontal:14}}>
+      <View style={[s.card,{paddingHorizontal:14,paddingVertical:3,gap:0}]}>
         <Pressable accessibilityRole="button" onPress={()=>go('alerts')} style={[s.row,{minHeight:48,paddingVertical:10,borderColor:'#E4E6DF'}]}>
           <Text style={{flex:1,fontSize:15,fontWeight:'500'}}>Notifications</Text><Text style={s.muted}>›</Text>
         </Pressable>
