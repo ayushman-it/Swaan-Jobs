@@ -133,8 +133,8 @@ export function CandidateHighlight({people,visit,seeAll,toggle}:{people:Spotligh
   return <View style={{gap:10,paddingVertical:6}}>
     <View style={s.row}><Text style={[s.section,{flex:1}]}>Talent in the spotlight</Text><Pressable accessibilityRole="button" onPress={seeAll}><Text style={{fontWeight:'600',fontSize:13}}>See all →</Text></Pressable></View>
     <View onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={pages.length>1} onMomentumScrollEnd={e=>setPage(Math.round(e.nativeEvent.contentOffset.x/(width||1)))}>
-      {pages.map((group,index)=><View key={index} style={{gap:12,width:width||1}}>{group.map(person=>{
+      <ScrollView horizontal pagingEnabled contentContainerStyle={{paddingVertical:12}} showsHorizontalScrollIndicator={false} scrollEnabled={pages.length>1} onMomentumScrollEnd={e=>setPage(Math.round(e.nativeEvent.contentOffset.x/(width||1)))}>
+      {pages.map((group,index)=><View key={index} style={{gap:12,width:width||1,paddingHorizontal:8,paddingVertical:4}}>{group.map(person=>{
         const id=person.owner+(person.profileId?':'+person.profileId:'');
         const key='saved-profile-'+id;
         const saved=toggle?!!person.saved:demo.statuses[key]==='yes';
