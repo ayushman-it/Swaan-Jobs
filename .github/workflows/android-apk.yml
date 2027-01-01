@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/android-apk.yml'
 permissions:
   contents: read
+concurrency:
+  group: swaan-android-release
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -48,10 +49,44 @@ jobs:
           set -o pipefail
           "$MANAGER" --sdk_root="$SDK" "platform-tools"
       - run: npm ci
+      - name: Assign unique Android build version
+        run: |
+          node -e 'const fs=require("fs");const a=require("./app.json");a.expo.android.versionCode=1000+Number(process.env.GITHUB_RUN_NUMBER);fs.writeFileSync("app.json",JSON.stringify(a,null,2))'
       - run: npx expo prebuild --platform android --clean --no-install
+      - name: Configure persistent signing key
+        env:
+          SWAAN_KEYSTORE_BASE64: ${{ secrets.SWAAN_ANDROID_KEYSTORE_BASE64 }}
+          SWAAN_KEYSTORE_PASSWORD: ${{ secrets.SWAAN_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$SWAAN_KEYSTORE_BASE64" ] || [ -z "$SWAAN_KEYSTORE_PASSWORD" ]; then
+            echo "No persistent signing key configured. Building private test artifact only."
+            exit 0
+          fi
+          printf '%s' "$SWAAN_KEYSTORE_BASE64" | base64 -d > android/app/swaan-release.jks
+          chmod 600 android/app/swaan-release.jks
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/build.gradle')
+          s=p.read_text()
+          old='signingConfig signingConfigs.debug'
+          i=s.rfind(old)
+          if i<0: raise SystemExit('Release signing configuration not found')
+          s=s[:i]+'''signingConfig signingConfigs.swaanRelease'''+s[i+len(old):]
+          s=s.replace('signingConfigs {','''signingConfigs {
+                  swaanRelease {
+                      storeFile file("swaan-release.jks")
+                      storePassword System.getenv("SWAAN_KEYSTORE_PASSWORD")
+                      keyAlias "swaan"
+                      keyPassword System.getenv("SWAAN_KEYSTORE_PASSWORD")
+                  }''',1)
+          p.write_text(s)
+          PY
+          echo "SWAAN_PUBLISH_READY=true" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build installable test APK with embedded JavaScript
         working-directory: android
+        env:
+          SWAAN_KEYSTORE_PASSWORD: ${{ secrets.SWAAN_ANDROID_KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon
       - name: Verify APK exists and is signed
         shell: bash
@@ -68,3 +103,54 @@ jobs:
           path: apk-output/Swaan-Jobs-test.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Publish verified versioned APK to official hosting
+        if: env.SWAAN_PUBLISH_READY == 'true'
+        env:
+          FTP_HOST: ${{ secrets.HOSTINGER_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTINGER_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.HOSTINGER_FTP_DIR || './' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FTP_HOST" && test -n "$FTP_USER" && test -n "$LFTP_PASSWORD"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          VERSION=$(node -p 'require("./app.json").expo.version')
+          BUILD=$(node -p 'require("./app.json").expo.android.versionCode')
+          FILE="Swaan-Jobs-$VERSION-$BUILD.apk"
+          cp apk-output/Swaan-Jobs-test.apk "$FILE"
+          FTP_HOST=$(printf '%s' "$FTP_HOST" | sed 's|^ftps\?://||;s|/$||')
+          lftp --env-password -u "$FTP_USER" -p 21 "ftp://$FTP_HOST" <<EOF
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          cd "$FTP_DIR"
+          mkdir -p -f apk
+          cd apk
+          put "$FILE" -o "$FILE.part"
+          mv "$FILE.part" "$FILE"
+          bye
+          EOF
+          if ! curl -fsS https://swaanjobs.cuboidsoft.in/apk/releases.json -o releases-old.json; then
+            printf '[]' > releases-old.json
+          fi
+          export VERSION BUILD FILE
+          node - <<'JS'
+          const fs=require('fs'),crypto=require('crypto');
+          const {VERSION,BUILD,FILE}=process.env;
+          const bytes=fs.readFileSync(FILE);
+          const list=JSON.parse(fs.readFileSync('releases-old.json','utf8'));
+          if(!Array.isArray(list))throw Error('Invalid release index');
+          const item={version:VERSION,build:Number(BUILD),file:FILE,bytes:bytes.length,date:new Date().toISOString().slice(0,10),sha256:crypto.createHash('sha256').update(bytes).digest('hex')};
+          fs.writeFileSync('releases.json',JSON.stringify([item,...list.filter(r=>r.file!==FILE)].sort((a,b)=>b.build-a.build),null,2));
+          JS
+          lftp --env-password -u "$FTP_USER" -p 21 "ftp://$FTP_HOST" <<EOF
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          cd "$FTP_DIR"
+          cd apk
+          put releases.json -o releases.json.part
+          mv releases.json.part releases.json
+          bye
+          EOF
