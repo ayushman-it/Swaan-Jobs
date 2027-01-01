@@ -111,7 +111,7 @@ const careerTabs=[
 function CertificateRow({line}:{line:string}){
   const [title,...details]=line.split(/\s*[|·]\s*/);
   return <View style={[s.row,{alignItems:'flex-start',paddingVertical:6}]}>
-    <View style={{padding:10,backgroundColor:'#F5F6F1'}}><Image source={{uri:careerTabs[1][1]}} style={{width:23,height:23}}/></View>
+    <View style={{padding:10,borderRadius:10,backgroundColor:'#F5F6F1'}}><Image source={{uri:careerTabs[1][1]}} style={{width:23,height:23}}/></View>
     <View style={{flex:1,gap:4}}><Text style={{fontWeight:'700',lineHeight:20}}>{title}</Text>
     {!!details.length&&<Text style={s.muted}>{details.join(' · ')}</Text>}</View>
   </View>;
@@ -128,9 +128,9 @@ export function Career({profile,manage}:{profile:Talent;manage?:()=>void}){
       <Text style={s.title}>{profile.title}</Text>{profile.publicId&&<Text selectable style={{fontSize:11,color:'#555'}}>{profile.publicId}</Text>}
       <Text style={s.muted}>{[profile.city,profile.available===0?'':profile.availability,profile.schedule].filter(Boolean).join(' · ')}</Text>
     </View>
-    <View style={{flexDirection:'row',backgroundColor:'white'}}>
+    <View style={{flexDirection:'row',backgroundColor:'white',borderRadius:14,padding:4,gap:4}}>
       {careerTabs.map(([label,icon])=><Pressable key={label} accessibilityRole="tab" accessibilityState={{selected:tab===label}} onPress={()=>select(label)}
-        style={{flex:1,alignItems:'center',gap:5,paddingVertical:10,borderBottomWidth:3,borderColor:tab===label?'#151515':'#E4E6DF'}}>
+        style={{flex:1,alignItems:'center',gap:5,paddingVertical:10,borderRadius:10,backgroundColor:tab===label?'#D5F542':'#F5F6F1'}}>
         <Image source={{uri:icon}} style={{width:20,height:20,opacity:tab===label?1:0.55}}/>
         <Text style={{textAlign:'center',fontWeight:'600',fontSize:13,color:tab===label?'#151515':'#666'}}>{label}</Text>
       </Pressable>)}
