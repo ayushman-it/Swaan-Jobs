@@ -51,6 +51,7 @@ export function Auth({base,go,listing,returnTo}:{base:string;go:Go;listing?:stri
   function finish(){
     change({});
     setSent(false);
+    if(returnTo==='times'){router.replace({pathname:'/times',params:{post:listing||''}});return;}
     router.replace({pathname:'/',params:{screen:returnTo||(listing?'job':'home'),...(listing?{listing}:{})}});
   }
   async function submit(resend=false){
