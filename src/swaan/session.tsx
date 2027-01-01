@@ -10,7 +10,7 @@ export const initial = {
 };
 type State = typeof initial;
 type Notice = {message:string; undo?:()=>void};
-const origin=Platform.OS==='web'?'':process.env.EXPO_PUBLIC_SWAAN_ORIGIN||'';
+const origin=Platform.OS==='web'?(typeof window!=='undefined'&&/^\/swaanjobs(?:\/|$)/.test(window.location.pathname)?'/swaanjobs':''):process.env.EXPO_PUBLIC_SWAAN_ORIGIN||'';
 export const api=origin+'/api/session.php';
 export const hosted = Platform.OS==='web' ? process.env.EXPO_PUBLIC_SWAAN_PREVIEW==='1' : /^https:\/\/[a-z0-9.-]+$/i.test(origin);
 function snapshot(state:State) {
