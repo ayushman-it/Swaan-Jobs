@@ -26,18 +26,10 @@ const rules=[
 ];
 const premiumArtwork='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><defs><linearGradient id="base" x2="1" y2="1"><stop stop-color="#101210"/><stop offset="1" stop-color="#22291a"/></linearGradient><radialGradient id="halo"><stop stop-color="#a9c842" stop-opacity=".28"/><stop offset="1" stop-color="#a9c842" stop-opacity="0"/></radialGradient><linearGradient id="fade"><stop stop-color="#151515"/><stop offset=".65" stop-color="#151515" stop-opacity=".85"/><stop offset="1" stop-color="#151515" stop-opacity=".25"/></linearGradient></defs><path fill="url(#base)" d="M0 0h640v320H0z"/><circle cx="560" cy="90" r="220" fill="url(#halo)"/><g fill="none" stroke="#d5f542" stroke-opacity=".23" stroke-width="1.4"><circle cx="555" cy="95" r="76"/><circle cx="555" cy="95" r="98"/><circle cx="555" cy="95" r="121"/><path d="M400 280l63-82 40 26 88-116m-38 0h38v38"/></g><g fill="#c4e34e" fill-opacity=".12"><rect x="440" y="235" width="25" height="85" rx="5"/><rect x="480" y="207" width="25" height="113" rx="5"/><rect x="520" y="174" width="25" height="146" rx="5"/><rect x="560" y="137" width="25" height="183" rx="5"/></g><path fill="url(#fade)" d="M0 0h640v320H0z"/></svg>');
 
-// Original, bundled vector occupation illustrations; no network requests.
-const occupationScenes=[
- '<path d="M-30 40H125V220H-30Z" fill="#394334"/><rect x="8" y="60" width="86" height="110" rx="7" fill="#75806a"/><path d="M34 82h35v45H34z M43 136h17" stroke="#c1d98a" stroke-width="5" fill="none"/><path d="M94 76q36 14 22 60" fill="none" stroke="#d5f542" stroke-width="5"/><path d="m44 87-12 25h16l-6 22 25-34H50l9-13" fill="#d5f542"/>',
- '<path d="M-40 125H90V72H135" fill="none" stroke="#788d89" stroke-width="24"/><path d="M-40 125H90V72H135" fill="none" stroke="#a8b8b0" stroke-width="7"/><path d="M45 100v50 M22 125h46" stroke="#d5f542" stroke-width="8"/><path d="M95 168l42-42 9 9-42 42z" fill="#9fa9a4"/>',
- '<rect x="-30" y="68" width="160" height="102" rx="10" fill="#455b49"/><rect x="-17" y="80" width="134" height="64" rx="5" fill="#181e18"/><path d="m0 116 14-13-14-13 m27 0 14 13-14 13 m-9 9 7-43" fill="none" stroke="#d5f542" stroke-width="4"/><path d="M-45 178H150" stroke="#a4b2a0" stroke-width="12"/>',
- '<path d="M-35 150 0 91h94l48 59v70H-35Z" fill="#687b5b"/><path d="M10 103h75l34 42H-13Z" fill="#a8b7a9"/><circle cx="0" cy="220" r="26" fill="#202520"/><circle cx="105" cy="220" r="26" fill="#202520"/><path d="M-16 166h28 M94 166h28" stroke="#d5f542" stroke-width="8"/>',
- '<path d="M-35 180H145V208H-35Z" fill="#8b7653"/><path d="M-20 208v44 M130 208v44" stroke="#81765e" stroke-width="10"/><path d="M5 125l97 40 M20 116l-15 24 89 35 9-22" fill="#c4ad83" stroke="#d8c7a3" stroke-width="3"/><path d="M110 82l-28 77" stroke="#879386" stroke-width="10"/>',
- '<rect x="-24" y="78" width="155" height="120" rx="7" fill="#687965"/><path d="M-24 118H131M-24 158H131M25 78V198M78 78V198" stroke="#c3d0b8" stroke-width="4"/><rect x="-12" y="87" width="24" height="22" rx="3" fill="#d5f542"/><rect x="38" y="127" width="30" height="22" rx="3" fill="#b9c98b"/><rect x="90" y="167" width="30" height="22" rx="3" fill="#b9c98b"/>'
-];
-const outfits=['#667956','#526e76','#53685e','#737c53','#8a7656','#536b58'];
-const occupationArt=occupationScenes.map((scene,i)=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(
- '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><defs><linearGradient id="bg"><stop stop-color="#151515"/><stop offset="1" stop-color="#35432b"/></linearGradient><linearGradient id="shade"><stop stop-color="#151515"/><stop offset=".37" stop-color="#151515"/><stop offset=".7" stop-color="#151515" stop-opacity=".66"/><stop offset="1" stop-color="#151515" stop-opacity=".44"/></linearGradient></defs><rect width="640" height="320" fill="url(#bg)"/><g transform="translate(445 18)" opacity=".85">'+scene+'</g><g transform="translate(490 20)"><path d="M-65 300v-64q0-64 68-79h38q66 15 66 79v64z" fill="'+outfits[i]+'"/><path d="M8 151v35l14 12 17-12v-35" fill="#a98165"/><ellipse cx="22" cy="108" rx="39" ry="49" fill="#b98d70"/><path d="M-16 106q-13-61 38-62 48 0 41 55l-13-21-58 1z" fill="#282b25"/>'+(i===0||i===1||i===4?'<path d="M-23 86q0-49 45-49t45 49z" fill="#c6da68"/><rect x="-29" y="82" width="104" height="9" rx="4" fill="#d5f542"/>':'')+'<path d="M-46 215 1 193l21 29 21-29 48 22M22 222v78" fill="none" stroke="#c3cba8" stroke-width="4"/><path d="M-38 260h36v32h-36z" fill="#d5f542" opacity=".5"/><path d="M10 119q12 8 24 0" fill="none" stroke="#684b3a" stroke-width="2"/></g><rect width="640" height="320" fill="url(#shade)"/></svg>'));
+// Pexels stock photographs: electrician, plumber, developer, driver, carpenter, retail.
+// Source pages: pexels.com/photo/{id}/; Pexels license: https://www.pexels.com/license/
+const occupationArt=[21812146,32588548,3861958,5835464,7480453,26861411].map(id=>'https://images.pexels.com/photos/'+id+'/pexels-photo-'+id+'.jpeg?auto=compress&cs=tinysrgb&w=640');
+const occupationShade='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" preserveAspectRatio="none"><defs><linearGradient id="fade"><stop stop-color="#151515"/><stop offset=".35" stop-color="#151515"/><stop offset=".65" stop-color="#151515" stop-opacity=".72"/><stop offset="1" stop-color="#101810" stop-opacity=".42"/></linearGradient></defs><rect width="640" height="320" fill="url(#fade)"/></svg>');
 function OccupationBackdrop(){
   const [index,setIndex]=useState(0);
   const [motion,setMotion]=useState(false);
@@ -56,8 +48,12 @@ function OccupationBackdrop(){
   },[index,motion,foreground,fade]);
   const layer={position:'absolute' as const,top:0,right:0,bottom:0,left:0};
   return <View pointerEvents="none" accessible={false} style={layer}>
-    <Image accessible={false} source={{uri:occupationArt[(index+1)%occupationArt.length]}} contentFit="cover" style={layer}/>
-    <Animated.View style={[layer,{opacity:fade}]}><Image accessible={false} source={{uri:occupationArt[index]}} contentFit="cover" style={layer}/></Animated.View>
+    <Image accessible={false} source={{uri:premiumArtwork}} contentFit="cover" style={layer}/>
+    <View style={{position:'absolute',top:0,right:0,bottom:0,width:'68%'}}>
+      <Image key={'next-'+index} accessible={false} source={{uri:occupationArt[(index+1)%occupationArt.length]}} cachePolicy="memory-disk" contentFit="cover" style={layer}/>
+      <Animated.View style={[layer,{opacity:fade}]}><Image key={'current-'+index} accessible={false} source={{uri:occupationArt[index]}} cachePolicy="memory-disk" contentFit="cover" style={layer}/></Animated.View>
+    </View>
+    <Image accessible={false} source={{uri:occupationShade}} contentFit="fill" style={layer}/>
   </View>;
 }
 export function PlanTeaser({open,compact=false}:{open:()=>void;compact?:boolean}){
