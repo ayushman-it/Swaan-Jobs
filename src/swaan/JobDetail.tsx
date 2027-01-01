@@ -17,11 +17,11 @@ export function JobDetail({job,company,logo,listing,following,saved,follow,save,
   const [tab,setTab]=useState<'Job Details'|'About Company'>('Job Details');
   async function share(){
     const url=(Platform.OS==='web'?location.origin:'https://swaanjobs.cuboidsoft.in')+'/?screen=job&listing='+encodeURIComponent(listing);
-    const text=job.title+' at '+company+' · '+job.city;
+    const text=[job.title+' at '+company,job.city,job.pay,job.detail.slice(0,240)].filter(Boolean).join('\n');
     try{
       if(Platform.OS!=='web')await Share.share({message:text+' '+url});
       else if(navigator.share)await navigator.share({title:job.title,text,url});
-      else{await navigator.clipboard.writeText(url);notify({message:'Job link copied'});}
+      else{await navigator.clipboard.writeText(text+'\n'+url);notify({message:'Job link copied'});}
     }catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setCopy(url);}
   }
   const metadata=[['Experience',job.experience,'M3 7h18v14H3zM8 7V3h8v4'],['Location',job.city,'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0zM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],['Salary',job.pay,'M5 4h14M5 9h14M7 4c12 0 12 10 0 10l10 7'],['Schedule',job.schedule,'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2']];
