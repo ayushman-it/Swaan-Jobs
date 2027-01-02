@@ -142,7 +142,8 @@ jobs:
               .replace("shrink-to-fit=no", "shrink-to-fit=no, viewport-fit=cover")
               .replace("<link rel=\"icon\" href=\"/favicon.ico\"/>", "")
               .replace("</head>", meta + "</head>");
-            fs.writeFileSync(htmlPath, next, "utf8");
+            const deployed = next.replace(/(src|href)="\/(?!\/|swaanjobs\/)(?=_expo\/|assets\/|pwa\/|favicon)/g, "$1=\"/swaanjobs/");
+            fs.writeFileSync(htmlPath, deployed, "utf8");
           '
 
       - name: Check if Hostinger FTP secrets are configured
